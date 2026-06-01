@@ -36,7 +36,6 @@ import net.minecraftforge.api.distmarker.OnlyIn
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.common.capabilities.ForgeCapabilities
 import net.minecraftforge.common.util.FakePlayerFactory
-import net.minecraftforge.energy.IEnergyStorage
 import net.minecraftforge.event.TickEvent
 import net.minecraftforge.items.ItemHandlerHelper
 import net.minecraftforge.registries.ForgeRegistries
@@ -95,7 +94,7 @@ abstract class AddonDroneEntity(
         val energyCap = stack.getCapability(ForgeCapabilities.ENERGY).resolve()
         val needed = maxOf(0, getMaxEnergy() - getEnergy())
         if (!stack.isEmpty && hasEnergyStorage() && energyCap.isPresent && needed > 0) {
-            val transferred = (energyCap.get() as IEnergyStorage).extractEnergy(needed, false)
+            val transferred = energyCap.get().extractEnergy(needed, false)
             if (transferred > 0) {
                 if (!level().isClientSide) {
                     setEnergy(getEnergy() + transferred)
@@ -154,7 +153,7 @@ abstract class AddonDroneEntity(
             player.inventory.items
                 .filter { it.item == SuperbItems.MONITOR.get() }
                 .forEach { itemStack ->
-                    if (itemStack.orCreateTag.getString("LinkedDrone") == stringUUID) {
+                    if (itemStack.tag?.getString("LinkedDrone") == stringUUID) {
                         Monitor.disLink(itemStack, player)
                     }
                 }
@@ -283,8 +282,9 @@ abstract class AddonDroneEntity(
 
         if (!level().isClientSide && controller is ServerPlayer) {
             val mainHand = controller.mainHandItem
-            val tag = mainHand.orCreateTag
-            val isUsingMonitor = mainHand.`is`(SuperbItems.MONITOR.get() as Item) &&
+            val tag = mainHand.tag
+            val isUsingMonitor = tag != null &&
+                mainHand.`is`(SuperbItems.MONITOR.get()) &&
                 tag.getBoolean("Linked") &&
                 tag.getBoolean("Using") &&
                 tag.getString("LinkedDrone") == stringUUID
@@ -294,6 +294,10 @@ abstract class AddonDroneEntity(
             }
             if (!isUsingMonitor && controlSession != null) {
                 endRemoteControl(controller)
+            }
+            if (isUsingMonitor && DroneSignalRules.isPastMaxDistance(this, getOperatorPosition())) {
+                handleSignalLoss(controller)
+                return
             }
         }
         if (!level().isClientSide) {
@@ -318,7 +322,7 @@ abstract class AddonDroneEntity(
     }
 
     private fun unlinkAllLinkedMonitors(serverLevel: ServerLevel) {
-        val monitorItem = SuperbItems.MONITOR.get() as Item
+        val monitorItem = SuperbItems.MONITOR.get()
         val droneId = stringUUID
         for (player in serverLevel.players()) {
             unlinkMonitorsFromPlayer(player, droneId, monitorItem)
@@ -395,10 +399,10 @@ abstract class AddonDroneEntity(
         private fun getControlledDrone(mc: Minecraft): AddonDroneEntity? {
             val player = mc.player ?: return null
             val stack = player.mainHandItem
-            if (!stack.`is`(SuperbItems.MONITOR.get() as Item)) {
+            if (!stack.`is`(SuperbItems.MONITOR.get())) {
                 return null
             }
-            val tag = stack.orCreateTag
+            val tag = stack.tag ?: return null
             if (!tag.getBoolean("Linked") || !tag.getBoolean("Using")) {
                 return null
             }
@@ -408,10 +412,10 @@ abstract class AddonDroneEntity(
         private fun isControlling(listener: LocalPlayer?, drone: AddonDroneEntity): Boolean {
             listener ?: return false
             val stack = listener.mainHandItem
-            if (!stack.`is`(SuperbItems.MONITOR.get() as Item)) {
+            if (!stack.`is`(SuperbItems.MONITOR.get())) {
                 return false
             }
-            val tag = stack.orCreateTag
+            val tag = stack.tag ?: return false
             return tag.getBoolean("Linked") && tag.getBoolean("Using") && drone.stringUUID == tag.getString("LinkedDrone")
         }
 

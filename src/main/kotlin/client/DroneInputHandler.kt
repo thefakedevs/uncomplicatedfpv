@@ -6,7 +6,6 @@ import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import com.atsuishio.superbwarfare.tools.ItemNBTTool
 import net.minecraft.client.CameraType
 import net.minecraft.client.Minecraft
-import net.minecraft.world.item.Item
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.client.event.InputEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
@@ -31,10 +30,10 @@ object DroneInputHandler {
         }
 
         val stack = player.mainHandItem
-        if (!stack.`is`(ModItems.MONITOR.get() as Item) || !ItemNBTTool.getBoolean(stack, "Linked", false)) {
+        if (!stack.`is`(ModItems.MONITOR.get()) || !ItemNBTTool.getBoolean(stack, "Linked", false)) {
             return
         }
-        val tag = stack.orCreateTag
+        val tag = stack.tag ?: return
         if (!tag.getBoolean("Using")) {
             return
         }

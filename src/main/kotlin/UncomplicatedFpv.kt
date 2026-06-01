@@ -4,11 +4,14 @@ package ru.lavafrai.uncomplicatedfpv
 
 import com.mojang.logging.LogUtils
 import net.minecraftforge.api.distmarker.Dist
+import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.fml.DistExecutor
 import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent
 import net.minecraft.resources.ResourceLocation
 import ru.lavafrai.uncomplicatedfpv.client.ClientSetup
+import ru.lavafrai.uncomplicatedfpv.client.overlay.DroneHudVisibility
+import ru.lavafrai.uncomplicatedfpv.client.sound.ShahedSoundHandler
 import ru.lavafrai.uncomplicatedfpv.network.ModNetworking
 import ru.lavafrai.uncomplicatedfpv.registry.ModCreativeTabs
 import ru.lavafrai.uncomplicatedfpv.registry.ModEntityTypes
@@ -49,6 +52,11 @@ class UncomplicatedFpv {
             Runnable {
                 MOD_BUS.addListener(ClientSetup::registerRenderers)
                 MOD_BUS.addListener(ClientSetup::registerGuiOverlays)
+                MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onKeyInput)
+                MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onRenderGuiOverlayPre)
+                MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onRenderHand)
+                MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onClientTick)
+                MinecraftForge.EVENT_BUS.addListener(ShahedSoundHandler::onClientTick)
             }
         }
     }

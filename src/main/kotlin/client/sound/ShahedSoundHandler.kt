@@ -1,22 +1,39 @@
 package ru.lavafrai.uncomplicatedfpv.client.sound
 
 import net.minecraft.client.Minecraft
+import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.util.Mth
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 import net.minecraftforge.event.TickEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
-import net.minecraftforge.fml.common.Mod
-import ru.lavafrai.uncomplicatedfpv.UncomplicatedFpv
 import ru.lavafrai.uncomplicatedfpv.entity.Shahed136Entity
 import ru.lavafrai.uncomplicatedfpv.registry.ModSounds
 import java.util.UUID
 import kotlin.math.abs
 
 @OnlyIn(Dist.CLIENT)
-@Mod.EventBusSubscriber(modid = UncomplicatedFpv.MODID, value = [Dist.CLIENT])
 object ShahedSoundHandler {
     private val controllers = mutableMapOf<UUID, Controller>()
+
+    @JvmStatic
+    fun stopFor(shahedId: UUID) {
+        controllers.remove(shahedId)?.stopHard()
+    }
+
+    @JvmStatic
+    fun startFor(shahedId: UUID, entityId: Int, x: Double, y: Double, z: Double) {
+        val mc = Minecraft.getInstance()
+        val level = mc.level ?: return
+        val controller = controllers.getOrPut(shahedId) { Controller() }
+        controller.bindEntity(entityId)
+        val entity = level.getEntity(entityId) as? Shahed136Entity
+        if (entity != null && entity.uuid == shahedId) {
+            controller.updateFromEntity(entity, level.gameTime)
+        } else {
+            controller.startAt(mc, x, y, z, level.gameTime)
+        }
+    }
 
     @JvmStatic
     @SubscribeEvent
@@ -30,11 +47,19 @@ object ShahedSoundHandler {
             return
         }
 
-        val now = mc.level!!.gameTime
+        val level = mc.level!!
+        val now = level.gameTime
         controllers.values.forEach { it.seenThisTick = false }
-        for (entity in mc.level!!.entitiesForRendering()) {
+
+        controllers.forEach { (shahedId, controller) ->
+            controller.findEntity(level, shahedId)?.let { controller.updateFromEntity(it, now) }
+        }
+
+        for (entity in level.entitiesForRendering()) {
             if (entity is Shahed136Entity) {
-                controllers.getOrPut(entity.uuid) { Controller() }.updateFromEntity(entity, now)
+                controllers.getOrPut(entity.uuid) { Controller() }
+                    .also { it.bindEntity(entity.id) }
+                    .updateFromEntity(entity, now)
             }
         }
         controllers.entries.removeIf { it.value.shouldRemove(now) }
@@ -45,6 +70,25 @@ object ShahedSoundHandler {
         private var engine: ShahedEngineLoopSoundInstance? = null
         private var dive: ShahedDiveLoopSoundInstance? = null
         private var lastSeenTick = -1L
+        private var entityId: Int? = null
+
+        fun bindEntity(entityId: Int) {
+            this.entityId = entityId
+        }
+
+        fun findEntity(level: ClientLevel, shahedId: UUID): Shahed136Entity? {
+            entityId?.let { id ->
+                val entity = level.getEntity(id) as? Shahed136Entity
+                if (entity != null && entity.uuid == shahedId) {
+                    return entity
+                }
+            }
+
+            return level.entitiesForRendering()
+                .asSequence()
+                .filterIsInstance<Shahed136Entity>()
+                .firstOrNull { it.uuid == shahedId }
+        }
 
         private fun ensureEngine(mc: Minecraft) {
             if (engine?.isStopped == false) return
@@ -56,12 +100,23 @@ object ShahedSoundHandler {
             dive = ShahedDiveLoopSoundInstance(ModSounds.SHAHED136_DIVE.get()).also(mc.soundManager::play)
         }
 
+        fun startAt(mc: Minecraft, x: Double, y: Double, z: Double, nowTick: Long) {
+            seenThisTick = true
+            lastSeenTick = nowTick
+            ensureEngine(mc)
+            engine?.update(x, y, z, 0.4f, 0.0f, 0.0f, 0.2f, 0.0f, nowTick)
+        }
+
         fun updateFromEntity(shahed: Shahed136Entity, nowTick: Long) {
             val mc = Minecraft.getInstance()
             if (mc.level == null) return
 
             seenThisTick = true
             lastSeenTick = nowTick
+            if (shahed.isRemoved || !shahed.isAlive) {
+                stopHard()
+                return
+            }
             if (!shahed.isLaunched()) {
                 engine?.requestFadeOut()
                 dive?.requestFadeOut()
@@ -93,10 +148,6 @@ object ShahedSoundHandler {
             val diveStopped = dive?.isStopped != false
             if (engineStopped && diveStopped) return true
             if (!seenThisTick && lastSeenTick >= 0L && nowTick - lastSeenTick > HARD_REMOVE_TICKS) {
-                stopHard()
-                return true
-            }
-            if (!seenThisTick) {
                 stopHard()
                 return true
             }

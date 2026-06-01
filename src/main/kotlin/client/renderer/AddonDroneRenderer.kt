@@ -139,15 +139,22 @@ class AddonDroneRenderer<T : AddonDroneEntity>(context: EntityRendererProvider.C
 
     private fun getControllerPitch(animatable: T, partialTick: Float): Float {
         val player = Minecraft.getInstance().player ?: return 0.0f
-        val stacks = sequenceOf(player.mainHandItem) + (0 until player.inventory.containerSize).asSequence().map(player.inventory::getItem)
-        for (stack in stacks) {
-            if (stack.item != ModItems.MONITOR.get()) continue
-            val tag = stack.orCreateTag
-            if (tag.getBoolean("Using") && tag.getBoolean("Linked") && tag.getString("LinkedDrone") == animatable.stringUUID) {
+        if (isLinkedMonitor(player.mainHandItem, animatable)) {
+            return Mth.lerp(partialTick, player.xRotO, player.xRot)
+        }
+
+        for (slot in 0 until player.inventory.containerSize) {
+            if (isLinkedMonitor(player.inventory.getItem(slot), animatable)) {
                 return Mth.lerp(partialTick, player.xRotO, player.xRot)
             }
         }
         return 0.0f
+    }
+
+    private fun isLinkedMonitor(stack: ItemStack, animatable: T): Boolean {
+        if (stack.item != ModItems.MONITOR.get()) return false
+        val tag = stack.tag ?: return false
+        return tag.getBoolean("Using") && tag.getBoolean("Linked") && tag.getString("LinkedDrone") == animatable.stringUUID
     }
 
     companion object {

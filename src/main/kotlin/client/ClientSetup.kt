@@ -30,7 +30,7 @@ object ClientSetup {
     @JvmStatic
     @SubscribeEvent
     fun registerGuiOverlays(event: RegisterGuiOverlaysEvent) {
-        event.registerBelowAll("uncomplicatedfpv_drone_hud", DroneHudOverlay())
+        event.registerAboveAll("uncomplicatedfpv_drone_hud", DroneHudOverlay())
         event.registerAboveAll("uncomplicatedfpv_mavic_hud", MavicHudOverlay())
     }
 }

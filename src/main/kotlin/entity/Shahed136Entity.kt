@@ -10,7 +10,6 @@ import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.level.ServerLevel
-import net.minecraft.sounds.SoundSource
 import net.minecraft.util.Mth
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -21,7 +20,6 @@ import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.MoverType
 import net.minecraft.world.entity.Pose
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.ClipContext
@@ -31,8 +29,10 @@ import net.minecraft.world.phys.Vec3
 import net.minecraftforge.items.ItemHandlerHelper
 import ru.lavafrai.uncomplicatedfpv.config.ServerConfig
 import ru.lavafrai.uncomplicatedfpv.item.RadioItem
+import ru.lavafrai.uncomplicatedfpv.network.ModNetworking
+import ru.lavafrai.uncomplicatedfpv.network.StartShahedSoundPacket
+import ru.lavafrai.uncomplicatedfpv.network.StopShahedSoundPacket
 import ru.lavafrai.uncomplicatedfpv.registry.ModItems
-import ru.lavafrai.uncomplicatedfpv.registry.ModSounds
 import ru.lavafrai.uncomplicatedfpv.util.ChunkLoadManager
 import software.bernie.geckolib.animatable.GeoEntity
 import software.bernie.geckolib.core.animatable.GeoAnimatable
@@ -51,7 +51,6 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
     private val cache: AnimatableInstanceCache = GeckoLibUtil.createInstanceCache(this as GeoAnimatable)
     var oRoll: Float = 0.0f
     private var launchTicks = 0
-    private var hasPlayedStartSound = false
     private var ownerUUID: UUID? = null
     private val loadedChunks = mutableSetOf<ChunkPos>()
 
@@ -169,10 +168,6 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
 
         if (isLaunched()) {
             launchTicks++
-            if (!hasPlayedStartSound && launchTicks == 1) {
-                playStartSound()
-                hasPlayedStartSound = true
-            }
             spawnSmokeTrail()
 
             if (!level().isClientSide) {
@@ -238,7 +233,7 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         }
 
         val stack = player.getItemInHand(hand)
-        if (stack.`is`(ModItems.RADIO.get() as Item)) {
+        if (stack.`is`(ModItems.RADIO.get())) {
             return RadioItem.onInteractWithShahed(player, this, stack)
         }
         if (player.isShiftKeyDown && stack.isEmpty) {
@@ -337,12 +332,6 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         }
     }
 
-    private fun playStartSound() {
-        if (!level().isClientSide) {
-            level().playSound(null, x, y, z, ModSounds.SHAHED136_START.get(), SoundSource.HOSTILE, 2.0f, 1.0f)
-        }
-    }
-
     private fun handleChunkLoading(serverLevel: ServerLevel) {
         if (!isLaunched()) {
             return
@@ -398,7 +387,7 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         }
 
         unloadChunks(serverLevel)
-        level().playSound(null, x, y, z, ModSounds.SHAHED136_ENGINE_END.get(), SoundSource.HOSTILE, 2.0f, 1.0f)
+        ModNetworking.sendToAllNear(x, y, z, 512.0, level().dimension(), StopShahedSoundPacket(uuid))
         val damage = ServerConfig.SHAHED136_EXPLOSION_DAMAGE!!.get().toFloat()
         val radius = ServerConfig.SHAHED136_EXPLOSION_RADIUS!!.get().toFloat()
         CustomExplosion.Builder(this)
@@ -417,6 +406,9 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         if (!isLaunched()) {
             setLaunched(true)
             launchTicks = 0
+            if (!level().isClientSide) {
+                ModNetworking.sendToAllNear(x, y, z, 512.0, level().dimension(), StartShahedSoundPacket(uuid, id, x, y, z))
+            }
             val random = level().random
             val spread = 25.0f
             val dx = (random.nextFloat() * 2.0f - 1.0f) * spread
@@ -448,7 +440,6 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         if (tag.contains("SetAltitude")) setSetAltitude(tag.getFloat("SetAltitude"))
         if (tag.contains("EvasiveMode")) setEvasiveMode(tag.getBoolean("EvasiveMode"))
         launchTicks = tag.getInt("LaunchTicks")
-        hasPlayedStartSound = tag.getBoolean("HasPlayedStartSound")
     }
 
     override fun addAdditionalSaveData(tag: CompoundTag) {
@@ -460,7 +451,6 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         tag.putString("LinkedRadioUUID", getLinkedRadioUUID())
         ownerUUID?.let { tag.putUUID("OwnerUUID", it) }
         tag.putInt("LaunchTicks", launchTicks)
-        tag.putBoolean("HasPlayedStartSound", hasPlayedStartSound)
         tag.putFloat("SetSpeed", getSetSpeed())
         tag.putFloat("SetAltitude", getSetAltitude())
         tag.putBoolean("EvasiveMode", isEvasiveMode())

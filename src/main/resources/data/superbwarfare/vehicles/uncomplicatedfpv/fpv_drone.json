@@ -1,6 +1,8 @@
 {
   "ID": "uncomplicatedfpv:fpv_drone",
   "Type": "Drone",
+  "HasLowHealthWarning": false,
+  "SendHitParticles": false,
   "EngineSound": "uncomplicatedfpv:fpv_drone_engine",
   "EngineInfo": {
     "EngineSoundVolume": 0.6

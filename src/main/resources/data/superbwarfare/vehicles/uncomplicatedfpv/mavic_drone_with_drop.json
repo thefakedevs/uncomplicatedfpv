@@ -1,6 +1,8 @@
 {
   "ID": "uncomplicatedfpv:mavic_drone_with_drop",
   "Type": "Drone",
+  "HasLowHealthWarning": false,
+  "SendHitParticles": false,
   "EngineSound": "uncomplicatedfpv:fpv_drone_engine",
   "EngineInfo": {
     "EngineSoundVolume": 0.5

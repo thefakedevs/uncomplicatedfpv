@@ -7,7 +7,6 @@ import net.minecraftforge.network.NetworkRegistry
 import net.minecraftforge.network.PacketDistributor
 import net.minecraftforge.network.simple.SimpleChannel
 import ru.lavafrai.uncomplicatedfpv.UncomplicatedFpv
-import java.util.UUID
 
 object ModNetworking {
     private const val PROTOCOL_VERSION = "1"
@@ -24,15 +23,11 @@ object ModNetworking {
 
     @JvmStatic
     fun init() {
-        channel.registerMessage(nextId(), DroneSignalLostPacket::class.java, DroneSignalLostPacket::encode, DroneSignalLostPacket::decode, DroneSignalLostPacket::handle)
         channel.registerMessage(nextId(), ExitDroneControlPacket::class.java, ExitDroneControlPacket::encode, ExitDroneControlPacket::decode, ExitDroneControlPacket::handle)
         channel.registerMessage(nextId(), OpenRadioScreenPacket::class.java, OpenRadioScreenPacket::encode, ::OpenRadioScreenPacket, OpenRadioScreenPacket::handle)
         channel.registerMessage(nextId(), LaunchShahedPacket::class.java, LaunchShahedPacket::encode, ::LaunchShahedPacket, LaunchShahedPacket::handle)
-    }
-
-    @JvmStatic
-    fun reportSignalLost(droneId: UUID) {
-        channel.sendToServer(DroneSignalLostPacket(droneId))
+        channel.registerMessage(nextId(), StartShahedSoundPacket::class.java, StartShahedSoundPacket::encode, ::StartShahedSoundPacket, StartShahedSoundPacket::handle)
+        channel.registerMessage(nextId(), StopShahedSoundPacket::class.java, StopShahedSoundPacket::encode, ::StopShahedSoundPacket, StopShahedSoundPacket::handle)
     }
 
     @JvmStatic

@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 
 @OnlyIn(Dist.CLIENT)
 class ShahedEngineLoopSoundInstance(sound: SoundEvent) :
-    AbstractTickableSoundInstance(sound, SoundSource.AMBIENT, RandomSource.create()) {
+    AbstractTickableSoundInstance(sound, SoundSource.HOSTILE, RandomSource.create()) {
     private var lastUpdateTick = -1L
     private var dying = false
     private var fadeTicks = 0
