@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "ru.lavafrai.uncomplicatedfpv.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "DroneHudOverlayMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

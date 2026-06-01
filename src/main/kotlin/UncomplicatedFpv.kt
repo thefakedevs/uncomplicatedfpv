@@ -1,0 +1,62 @@
+@file:Suppress("DEPRECATION", "removal")
+
+package ru.lavafrai.uncomplicatedfpv
+
+import com.mojang.logging.LogUtils
+import net.minecraftforge.api.distmarker.Dist
+import net.minecraftforge.fml.DistExecutor
+import net.minecraftforge.fml.common.Mod
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent
+import net.minecraft.resources.ResourceLocation
+import ru.lavafrai.uncomplicatedfpv.client.ClientSetup
+import ru.lavafrai.uncomplicatedfpv.network.ModNetworking
+import ru.lavafrai.uncomplicatedfpv.registry.ModCreativeTabs
+import ru.lavafrai.uncomplicatedfpv.registry.ModEntityTypes
+import ru.lavafrai.uncomplicatedfpv.registry.ModItems
+import ru.lavafrai.uncomplicatedfpv.registry.ModSounds
+import software.bernie.geckolib.GeckoLib
+import thedarkcolour.kotlinforforge.forge.MOD_BUS
+import thedarkcolour.kotlinforforge.forge.MOD_CONTEXT
+
+
+@Mod(UncomplicatedFpv.MODID)
+class UncomplicatedFpv {
+    companion object {
+        const val MODID = "uncomplicatedfpv"
+        @JvmStatic
+        val LOGGER = LogUtils.getLogger()
+        private lateinit var instance: UncomplicatedFpv
+
+        @JvmStatic
+        fun id(path: String): ResourceLocation {
+            return ResourceLocation.fromNamespaceAndPath(MODID, path)
+        }
+    }
+
+    init {
+        instance = this
+        GeckoLib.initialize()
+        MOD_BUS.addListener(this::commonSetup)
+
+        val modEventBus = MOD_CONTEXT.getKEventBus()
+        ModItems.register(modEventBus)
+        ModEntityTypes.register(modEventBus)
+        ModCreativeTabs.register(modEventBus)
+        ModSounds.register(modEventBus)
+        Config.register()
+
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT) {
+            Runnable {
+                MOD_BUS.addListener(ClientSetup::registerRenderers)
+                MOD_BUS.addListener(ClientSetup::registerGuiOverlays)
+            }
+        }
+    }
+
+    fun commonSetup(event: FMLCommonSetupEvent) {
+        event.enqueueWork {
+            ModNetworking.init()
+        }
+        LOGGER.info("Uncomplicated fpv mod started.")
+    }
+}

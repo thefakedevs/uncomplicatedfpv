@@ -1,0 +1,8 @@
+{
+  "ID": "uncomplicatedfpv:fpv_drone",
+  "Model": {
+    "Animation": "uncomplicatedfpv:animations/fpv_drone.animation.json",
+    "Model": "uncomplicatedfpv:geo/fpv_drone.geo.json",
+    "Texture": "uncomplicatedfpv:textures/entity/fpv_drone.png"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "ID": "uncomplicatedfpv:mavic_drone_no_drop",
+  "Type": "Drone",
+  "EngineSound": "uncomplicatedfpv:fpv_drone_engine",
+  "EngineInfo": {
+    "EngineSoundVolume": 0.5
+  }
+}
+
