@@ -52,6 +52,7 @@ class UncomplicatedFpv {
             Runnable {
                 MOD_BUS.addListener(ClientSetup::registerRenderers)
                 MOD_BUS.addListener(ClientSetup::registerGuiOverlays)
+                MOD_BUS.addListener(ClientSetup::registerShaders)
                 MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onKeyInput)
                 MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onRenderGuiOverlayPre)
                 MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onRenderHand)

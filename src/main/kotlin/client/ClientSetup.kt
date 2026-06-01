@@ -3,9 +3,11 @@ package ru.lavafrai.uncomplicatedfpv.client
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.client.event.EntityRenderersEvent
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent
+import net.minecraftforge.client.event.RegisterShadersEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
 import ru.lavafrai.uncomplicatedfpv.UncomplicatedFpv
+import ru.lavafrai.uncomplicatedfpv.client.overlay.DroneDigitalNoiseRenderer
 import ru.lavafrai.uncomplicatedfpv.client.overlay.DroneHudOverlay
 import ru.lavafrai.uncomplicatedfpv.client.overlay.MavicHudOverlay
 import ru.lavafrai.uncomplicatedfpv.client.renderer.AddonDroneRenderer
@@ -30,7 +32,13 @@ object ClientSetup {
     @JvmStatic
     @SubscribeEvent
     fun registerGuiOverlays(event: RegisterGuiOverlaysEvent) {
-        event.registerAboveAll("uncomplicatedfpv_drone_hud", DroneHudOverlay())
-        event.registerAboveAll("uncomplicatedfpv_mavic_hud", MavicHudOverlay())
+        event.registerBelowAll("uncomplicatedfpv_drone_hud", DroneHudOverlay())
+        event.registerBelowAll("uncomplicatedfpv_mavic_hud", MavicHudOverlay())
+    }
+
+    @JvmStatic
+    @SubscribeEvent
+    fun registerShaders(event: RegisterShadersEvent) {
+        DroneDigitalNoiseRenderer.registerShader(event)
     }
 }

@@ -14,6 +14,6 @@ class DroneHudOverlay : IGuiOverlay {
         val context = DroneOverlayContext.current() ?: return
         if (context.drone !is FpvDroneEntity) return
 
-        DroneNoiseRenderer.render(graphics, screenWidth, screenHeight, context.noiseIntensity)
+        DroneNoiseRenderer.render(graphics, screenWidth, screenHeight, context.noiseIntensity, context.signalBlackoutIntensity)
     }
 }

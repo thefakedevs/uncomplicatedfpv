@@ -12,6 +12,7 @@ object ServerConfig {
     @JvmField var FPV_NOISE_SCALE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var FPV_NOISE_TILE_SIZE: ForgeConfigSpec.IntValue? = null
     @JvmField var FPV_MAX_DISTANCE: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var NOISE_BLACKOUT_DISTANCE_PERCENT: ForgeConfigSpec.DoubleValue? = null
     @JvmField var MAVIC_MAX_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var MAVIC_SIGNAL_LOSS_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_RADIUS: ForgeConfigSpec.DoubleValue? = null
@@ -33,11 +34,11 @@ object ServerConfig {
         builder.comment("Minimum distance (blocks) where noise starts appearing for FPV drone")
         FPV_NOISE_MIN_DISTANCE = builder.defineInRange("noise_min_distance", 20.0, 0.0, 1000.0)
         builder.comment("Maximum distance (blocks) where noise reaches full intensity for FPV drone")
-        FPV_NOISE_MAX_DISTANCE = builder.defineInRange("noise_max_distance", 100.0, 0.0, 1000.0)
+        FPV_NOISE_MAX_DISTANCE = builder.defineInRange("noise_max_distance", 220.0, 0.0, 1000.0)
         builder.comment("Multiplier for noise intensity for FPV drone (0.0 - 2.0)")
         FPV_NOISE_INTENSITY_MULTIPLIER = builder.defineInRange("noise_intensity_multiplier", 1.0, 0.0, 2.0)
         builder.comment("Animation speed for noise effect for FPV drone (higher = faster)")
-        FPV_NOISE_ANIMATION_SPEED = builder.defineInRange("noise_animation_speed", 50.0, 1.0, 500.0)
+        FPV_NOISE_ANIMATION_SPEED = builder.defineInRange("noise_animation_speed", 40.0, 1.0, 500.0)
         builder.comment("Speed of noise pattern change for FPV drone (higher = faster pattern change, 0.1 - 10.0)")
         FPV_NOISE_CHANGE_SPEED = builder.defineInRange("noise_change_speed", 0.5, 0.1, 10.0)
         builder.comment("Scale of noise pattern for FPV drone (higher = finer grain, 0.5 - 5.0)")
@@ -45,7 +46,12 @@ object ServerConfig {
         builder.comment("Tile size for noise texture for FPV drone (pixels)")
         FPV_NOISE_TILE_SIZE = builder.defineInRange("noise_tile_size", 64, 16, 256)
         builder.comment("Maximum distance (blocks) for FPV drone signal loss")
-        FPV_MAX_DISTANCE = builder.defineInRange("max_distance", 150.0, 50.0, 500.0)
+        FPV_MAX_DISTANCE = builder.defineInRange("max_distance", 250.0, 50.0, 500.0)
+        builder.pop()
+
+        builder.push("drone_signal")
+        builder.comment("Last percent of max signal distance where analog noise becomes nearly opaque before signal loss")
+        NOISE_BLACKOUT_DISTANCE_PERCENT = builder.defineInRange("blackout_distance_percent", 15.0, 0.0, 25.0)
         builder.pop()
 
         builder.push("mavic_drone")

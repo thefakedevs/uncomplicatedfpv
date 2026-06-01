@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
 import ru.lavafrai.uncomplicatedfpv.config.ServerConfig
 import ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity
+import ru.lavafrai.uncomplicatedfpv.entity.DroneSignalRules
 import ru.lavafrai.uncomplicatedfpv.entity.FpvDroneEntity
 import ru.lavafrai.uncomplicatedfpv.entity.MavicDroneNoDropEntity
 import ru.lavafrai.uncomplicatedfpv.entity.MavicDroneWithDropEntity
@@ -21,6 +22,15 @@ data class DroneOverlayContext(
             is FpvDroneEntity -> fpvNoiseIntensity(distanceFromOperator)
             is MavicDroneWithDropEntity, is MavicDroneNoDropEntity -> mavicNoiseIntensity(distanceFromOperator)
             else -> 0.0f
+        }
+
+    val signalBlackoutIntensity: Float
+        get() {
+            if (drone is FpvDroneEntity && ServerConfig.FPV_ENABLE_NOISE_EFFECT?.get() != true) {
+                return 0.0f
+            }
+            val maxDistance = DroneSignalRules.maxDistance(drone) ?: return 0.0f
+            return blackoutIntensity(distanceFromOperator, maxDistance)
         }
 
     companion object {
@@ -64,6 +74,20 @@ data class DroneOverlayContext(
                 return 0.0f
             }
             return ((distance - minDistance) / (maxDistance - minDistance)).coerceIn(0.0, 1.0).toFloat()
+        }
+
+        private fun blackoutIntensity(distance: Double, maxDistance: Double): Float {
+            val percent = ServerConfig.NOISE_BLACKOUT_DISTANCE_PERCENT?.get() ?: 3.0
+            if (maxDistance <= 0.0 || percent <= 0.0) {
+                return 0.0f
+            }
+            val blackoutDistance = maxDistance * (percent.coerceIn(0.0, 25.0) / 100.0)
+            if (blackoutDistance <= 0.0) {
+                return 0.0f
+            }
+            val startDistance = maxDistance - blackoutDistance
+            val raw = ((distance - startDistance) / blackoutDistance).coerceIn(0.0, 1.0)
+            return (raw * raw).toFloat()
         }
     }
 }
