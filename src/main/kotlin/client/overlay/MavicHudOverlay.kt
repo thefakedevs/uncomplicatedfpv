@@ -17,5 +17,6 @@ class MavicHudOverlay : IGuiOverlay {
         if (drone !is MavicDroneWithDropEntity && drone !is MavicDroneNoDropEntity) return
 
         DroneDigitalNoiseRenderer.render(graphics, screenWidth, screenHeight, context.noiseIntensity, context.signalBlackoutIntensity)
+        DroneCameraFrameRenderer.render(graphics, screenWidth, screenHeight)
     }
 }

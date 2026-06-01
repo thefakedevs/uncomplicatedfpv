@@ -15,5 +15,6 @@ class DroneHudOverlay : IGuiOverlay {
         if (context.drone !is FpvDroneEntity) return
 
         DroneNoiseRenderer.render(graphics, screenWidth, screenHeight, context.noiseIntensity, context.signalBlackoutIntensity)
+        DroneCameraFrameRenderer.render(graphics, screenWidth, screenHeight)
     }
 }
