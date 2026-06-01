@@ -1,0 +1,562 @@
+package ru.lavafrai.uncomplicatedfpv.entity
+
+import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity
+import com.atsuishio.superbwarfare.item.Monitor
+import com.atsuishio.superbwarfare.tools.EntityFindUtil
+import com.mojang.authlib.GameProfile
+import net.minecraft.ChatFormatting
+import net.minecraft.client.Minecraft
+import net.minecraft.client.player.LocalPlayer
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance
+import net.minecraft.client.resources.sounds.SoundInstance
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.network.chat.Component
+import net.minecraft.network.syncher.EntityDataAccessor
+import net.minecraft.network.syncher.EntityDataSerializers
+import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.resources.ResourceKey
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.sounds.SoundEvent
+import net.minecraft.sounds.SoundSource
+import net.minecraft.util.Mth
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.InteractionResult
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.player.Player
+import net.minecraft.world.item.Item
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.GameType
+import net.minecraft.world.level.Level
+import net.minecraft.world.phys.Vec3
+import net.minecraftforge.api.distmarker.Dist
+import net.minecraftforge.api.distmarker.OnlyIn
+import net.minecraftforge.common.MinecraftForge
+import net.minecraftforge.common.capabilities.ForgeCapabilities
+import net.minecraftforge.common.util.FakePlayerFactory
+import net.minecraftforge.energy.IEnergyStorage
+import net.minecraftforge.event.TickEvent
+import net.minecraftforge.items.ItemHandlerHelper
+import net.minecraftforge.registries.ForgeRegistries
+import ru.lavafrai.uncomplicatedfpv.registry.ModEntityTypes
+import ru.lavafrai.uncomplicatedfpv.registry.ModItems as AddonItems
+import ru.lavafrai.uncomplicatedfpv.registry.ModSounds
+import java.lang.reflect.Field
+import java.nio.charset.StandardCharsets
+import java.util.UUID
+import java.util.WeakHashMap
+import kotlin.math.abs
+import kotlin.math.sqrt
+import com.atsuishio.superbwarfare.init.ModItems as SuperbItems
+
+abstract class AddonDroneEntity(
+    type: EntityType<out DroneEntity>,
+    level: Level,
+) : DroneEntity(type as EntityType<DroneEntity>, level) {
+    private var controlSession: ControlSession? = null
+    private var operatorPosition: Vec3? = null
+
+    init {
+        entityData.define(OPERATOR_POS_X, 0.0f)
+        entityData.define(OPERATOR_POS_Y, 0.0f)
+        entityData.define(OPERATOR_POS_Z, 0.0f)
+        entityData.define(OPERATOR_POS_VALID, false)
+    }
+
+    override fun getEngineSound(): SoundEvent = ModSounds.FPV_DRONE_ENGINE.get()
+
+    override fun getEngineSoundVolume(): Float =
+        ClientAudio.adjustExteriorVolume(this, super.getEngineSoundVolume())
+
+    override fun getMaxHealth(): Float = 2.5f
+
+    override fun shouldRenderAtSqrDistance(distance: Double): Boolean = true
+
+    abstract fun getModelResource(): ResourceLocation
+
+    abstract fun getTextureResource(): ResourceLocation
+
+    open fun getAnimationResource(): ResourceLocation = ModEntityTypes.DEFAULT_ANIMATION
+
+    open fun applySpawnLoadout() = Unit
+
+    protected open fun getAllowedAttachments(): Set<String>? = null
+
+    protected fun canAcceptAttachment(stack: ItemStack): Boolean =
+        getAllowedAttachments()?.contains(getItemId(stack)) ?: true
+
+    protected fun getItemId(stack: ItemStack): String =
+        ForgeRegistries.ITEMS.getKey(stack.item)?.toString().orEmpty()
+
+    override fun interact(player: Player, hand: InteractionHand): InteractionResult {
+        val stack = player.mainHandItem
+        val energyCap = stack.getCapability(ForgeCapabilities.ENERGY).resolve()
+        val needed = maxOf(0, getMaxEnergy() - getEnergy())
+        if (!stack.isEmpty && hasEnergyStorage() && energyCap.isPresent && needed > 0) {
+            val transferred = (energyCap.get() as IEnergyStorage).extractEnergy(needed, false)
+            if (transferred > 0) {
+                if (!level().isClientSide) {
+                    setEnergy(getEnergy() + transferred)
+                    player.displayClientMessage(Component.literal("+$transferred FE"), true)
+                }
+                return InteractionResult.sidedSuccess(level().isClientSide)
+            }
+        }
+
+        val itemId = getItemId(stack)
+        if (itemId == "superbwarfare:monitor") {
+            if (!player.isCrouching) {
+                val result = super.interact(player, hand)
+                if (result.consumesAction() && !level().isClientSide && player is ServerPlayer) {
+                    if (entityData.get(DroneEntity.LINKED) && entityData.get(DroneEntity.CONTROLLER) == player.stringUUID) {
+                        beginRemoteControl(player)
+                    }
+                }
+                return result
+            }
+
+            if (!level().isClientSide && player is ServerPlayer && entityData.get(DroneEntity.CONTROLLER) == player.stringUUID) {
+                endRemoteControl(player)
+            }
+            return super.interact(player, hand)
+        }
+
+        if (player.isCrouching && stack.isEmpty) {
+            return handleDisassembly(player)
+        }
+        if (!stack.isEmpty && !player.isCrouching && itemId.startsWith("superbwarfare:") && !canAcceptAttachment(stack)) {
+            player.displayClientMessage(
+                Component.translatable("tips.uncomplicatedfpv.drone.attachment_not_allowed").withStyle(ChatFormatting.RED),
+                true,
+            )
+            return InteractionResult.sidedSuccess(level().isClientSide)
+        }
+        return super.interact(player, hand)
+    }
+
+    private fun handleDisassembly(player: Player): InteractionResult {
+        if (level().isClientSide) {
+            return InteractionResult.SUCCESS
+        }
+        if (player is ServerPlayer && entityData.get(DroneEntity.CONTROLLER) == player.stringUUID) {
+            endRemoteControl(player)
+        }
+
+        val droneItem = droneItem
+        if (droneItem.isEmpty) {
+            return super.interact(player, InteractionHand.MAIN_HAND)
+        }
+
+        ItemHandlerHelper.giveItemToPlayer(player, droneItem)
+        try {
+            player.inventory.items
+                .filter { it.item == SuperbItems.MONITOR.get() }
+                .forEach { itemStack ->
+                    if (itemStack.orCreateTag.getString("LinkedDrone") == stringUUID) {
+                        Monitor.disLink(itemStack, player)
+                    }
+                }
+        } catch (_: Exception) {
+        }
+        discard()
+        return InteractionResult.SUCCESS
+    }
+
+    private val droneItem: ItemStack
+        get() = when (ForgeRegistries.ENTITY_TYPES.getKey(type)?.toString()) {
+            "uncomplicatedfpv:mavic_drone_with_drop" -> ItemStack(AddonItems.MAVIC_DRONE_WITH_DROP.get())
+            "uncomplicatedfpv:mavic_drone_no_drop" -> ItemStack(AddonItems.MAVIC_DRONE_NO_DROP.get())
+            "uncomplicatedfpv:fpv_drone" -> ItemStack(AddonItems.FPV_DRONE.get())
+            else -> ItemStack.EMPTY
+        }
+
+    fun quickLoadAttachment(stack: ItemStack) {
+        val serverLevel = level() as? ServerLevel ?: return
+        if (stack.isEmpty) {
+            return
+        }
+        val fakePlayer = FakePlayerFactory.get(serverLevel, WRB_FAKE_PROFILE)
+        val previous = fakePlayer.mainHandItem
+        fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, stack.copy())
+        interact(fakePlayer, InteractionHand.MAIN_HAND)
+        fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, previous)
+    }
+
+    fun getOperatorPosition(): Vec3? {
+        if (!level().isClientSide) {
+            return controlSession?.originPos ?: operatorPosition
+        }
+        if (!entityData.get(OPERATOR_POS_VALID)) {
+            return null
+        }
+        return Vec3(
+            entityData.get(OPERATOR_POS_X).toDouble(),
+            entityData.get(OPERATOR_POS_Y).toDouble(),
+            entityData.get(OPERATOR_POS_Z).toDouble(),
+        )
+    }
+
+    private fun updateOperatorPosition() {
+        val pos = controlSession?.originPos ?: operatorPosition
+        if (pos != null) {
+            operatorPosition = pos
+            entityData.set(OPERATOR_POS_X, pos.x.toFloat())
+            entityData.set(OPERATOR_POS_Y, pos.y.toFloat())
+            entityData.set(OPERATOR_POS_Z, pos.z.toFloat())
+            entityData.set(OPERATOR_POS_VALID, true)
+        } else {
+            operatorPosition = null
+            entityData.set(OPERATOR_POS_X, 0.0f)
+            entityData.set(OPERATOR_POS_Y, 0.0f)
+            entityData.set(OPERATOR_POS_Z, 0.0f)
+            entityData.set(OPERATOR_POS_VALID, false)
+        }
+    }
+
+    fun beginRemoteControl(player: ServerPlayer): Boolean {
+        val controllerId = entityData.get(DroneEntity.CONTROLLER)
+        if (!controllerId.isNullOrEmpty() && controllerId != "undefined" && controllerId != player.stringUUID) {
+            return false
+        }
+        if (controlSession == null) {
+            controlSession = ControlSession(
+                player.level().dimension(),
+                player.position(),
+                player.yRot,
+                player.xRot,
+                player.gameMode.gameModeForPlayer,
+            )
+            updateOperatorPosition()
+        }
+        return true
+    }
+
+    fun endRemoteControl(player: ServerPlayer) {
+        if (controlSession == null) {
+            return
+        }
+        val controllerId = entityData.get(DroneEntity.CONTROLLER)
+        if (!controllerId.isNullOrEmpty() && controllerId != "undefined" && controllerId != player.stringUUID) {
+            return
+        }
+        controlSession = null
+        operatorPosition = null
+        updateOperatorPosition()
+    }
+
+    fun handleSignalLoss(source: ServerPlayer?) {
+        val serverLevel = level() as? ServerLevel ?: return
+        if (level().isClientSide || isRemoved) {
+            return
+        }
+
+        if (source != null) {
+            endRemoteControl(source)
+        } else {
+            val controllerId = entityData.get(DroneEntity.CONTROLLER)
+            val controller = if (!controllerId.isNullOrEmpty() && controllerId != "undefined") {
+                EntityFindUtil.findPlayer(serverLevel, controllerId)
+            } else {
+                null
+            }
+            if (controller is ServerPlayer) {
+                endRemoteControl(controller)
+            }
+        }
+
+        unlinkAllLinkedMonitors(serverLevel)
+        createCustomExplosion().radius(3.5f).damage(8.0f).explode()
+        discard()
+    }
+
+    override fun baseTick() {
+        super.baseTick()
+        val serverLevel = level() as? ServerLevel ?: return
+        val controllerId = entityData.get(DroneEntity.CONTROLLER)
+        val controller = if (!controllerId.isNullOrEmpty() && controllerId != "undefined") {
+            EntityFindUtil.findPlayer(serverLevel, controllerId)
+        } else {
+            null
+        }
+
+        if (!level().isClientSide && controller is ServerPlayer) {
+            val mainHand = controller.mainHandItem
+            val tag = mainHand.orCreateTag
+            val isUsingMonitor = mainHand.`is`(SuperbItems.MONITOR.get() as Item) &&
+                tag.getBoolean("Linked") &&
+                tag.getBoolean("Using") &&
+                tag.getString("LinkedDrone") == stringUUID
+
+            if (isUsingMonitor && controlSession == null) {
+                beginRemoteControl(controller)
+            }
+            if (!isUsingMonitor && controlSession != null) {
+                endRemoteControl(controller)
+            }
+        }
+        if (!level().isClientSide) {
+            updateOperatorPosition()
+        }
+    }
+
+    override fun remove(reason: RemovalReason) {
+        val serverLevel = level() as? ServerLevel
+        if (!level().isClientSide && serverLevel != null) {
+            val controllerId = entityData.get(DroneEntity.CONTROLLER)
+            val controller = if (!controllerId.isNullOrEmpty() && controllerId != "undefined") {
+                EntityFindUtil.findPlayer(serverLevel, controllerId)
+            } else {
+                null
+            }
+            if (controller is ServerPlayer && controlSession != null) {
+                endRemoteControl(controller)
+            }
+        }
+        super.remove(reason)
+    }
+
+    private fun unlinkAllLinkedMonitors(serverLevel: ServerLevel) {
+        val monitorItem = SuperbItems.MONITOR.get() as Item
+        val droneId = stringUUID
+        for (player in serverLevel.players()) {
+            unlinkMonitorsFromPlayer(player, droneId, monitorItem)
+        }
+    }
+
+    private fun unlinkMonitorsFromPlayer(player: ServerPlayer, droneId: String, monitorItem: Item) {
+        unlinkMonitorCollection(player.inventory.items, player, droneId, monitorItem)
+        unlinkMonitorCollection(player.inventory.offhand, player, droneId, monitorItem)
+    }
+
+    private fun unlinkMonitorCollection(stacks: List<ItemStack>, player: ServerPlayer, droneId: String, monitorItem: Item) {
+        for (stack in stacks) {
+            val tag = stack.tag
+            if (!stack.isEmpty && stack.`is`(monitorItem) && tag != null && tag.getString("LinkedDrone") == droneId) {
+                Monitor.disLink(stack, player)
+            }
+        }
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    private object ClientAudio {
+        private val interiorSounds = WeakHashMap<AddonDroneEntity, InteriorSound>()
+
+        init {
+            MinecraftForge.EVENT_BUS.addListener(::onClientTick)
+        }
+
+        fun adjustExteriorVolume(drone: AddonDroneEntity, baseVolume: Float): Float {
+            val listener = Minecraft.getInstance().player ?: return baseVolume
+            if (isControlling(listener, drone)) {
+                return 0.0f
+            }
+            val distance = sqrt(drone.distanceToSqr(listener))
+            val maxDistance = 48.0
+            if (distance >= maxDistance) {
+                return 0.0f
+            }
+            return (baseVolume * (1.0 - distance / maxDistance)).toFloat()
+        }
+
+        private fun onClientTick(event: TickEvent.ClientTickEvent) {
+            if (event.phase != TickEvent.Phase.END) {
+                return
+            }
+
+            val mc = Minecraft.getInstance()
+            if (mc.level == null) {
+                interiorSounds.clear()
+                return
+            }
+
+            var controlled = getControlledDrone(mc)
+            if (controlled?.isRemoved == true) {
+                controlled = null
+            }
+            if (controlled != null && (interiorSounds[controlled]?.isTerminated() != false)) {
+                val sound = InteriorSound(controlled)
+                interiorSounds[controlled] = sound
+                mc.soundManager.play(sound as SoundInstance)
+            }
+
+            val iterator = interiorSounds.entries.iterator()
+            while (iterator.hasNext()) {
+                val (drone, sound) = iterator.next()
+                val keep = controlled != null && drone === controlled && !drone.isRemoved
+                if (!keep) {
+                    sound.markForStop()
+                    iterator.remove()
+                }
+            }
+        }
+
+        private fun getControlledDrone(mc: Minecraft): AddonDroneEntity? {
+            val player = mc.player ?: return null
+            val stack = player.mainHandItem
+            if (!stack.`is`(SuperbItems.MONITOR.get() as Item)) {
+                return null
+            }
+            val tag = stack.orCreateTag
+            if (!tag.getBoolean("Linked") || !tag.getBoolean("Using")) {
+                return null
+            }
+            return EntityFindUtil.findDrone(player.level(), tag.getString("LinkedDrone")) as? AddonDroneEntity
+        }
+
+        private fun isControlling(listener: LocalPlayer?, drone: AddonDroneEntity): Boolean {
+            listener ?: return false
+            val stack = listener.mainHandItem
+            if (!stack.`is`(SuperbItems.MONITOR.get() as Item)) {
+                return false
+            }
+            val tag = stack.orCreateTag
+            return tag.getBoolean("Linked") && tag.getBoolean("Using") && drone.stringUUID == tag.getString("LinkedDrone")
+        }
+
+        private class InteriorSound(private val drone: AddonDroneEntity) :
+            AbstractTickableSoundInstance(ModSounds.FPV_DRONE_ENGINE_INT.get(), SoundSource.PLAYERS, drone.level().random) {
+            private var shouldStop = false
+            private var terminated = false
+
+            init {
+                looping = true
+                delay = 0
+                relative = true
+                volume = 0.2f
+                pitch = 1.0f
+            }
+
+            override fun tick() {
+                val listener = Minecraft.getInstance().player
+                if (shouldStop || drone.isRemoved || !isControlling(listener, drone)) {
+                    terminated = true
+                    volume = 0.0f
+                    return
+                }
+                val power = abs(drone.entityData.get(DroneEntity.POWER))
+                volume = Mth.clamp(0.2f + power * 1.2f, 0.2f, 1.0f)
+                pitch = Mth.clamp(0.8f + power * 0.6f, 0.8f, 1.4f)
+            }
+
+            override fun isStopped(): Boolean = terminated || shouldStop || drone.isRemoved
+
+            fun markForStop() {
+                shouldStop = true
+            }
+
+            fun isTerminated(): Boolean = terminated
+        }
+    }
+
+    private data class ControlSession(
+        val dimension: ResourceKey<Level>,
+        val originPos: Vec3,
+        val originYaw: Float,
+        val originPitch: Float,
+        val gameMode: GameType,
+    )
+
+    companion object {
+        private val WRB_FAKE_PROFILE = GameProfile(
+            UUID.nameUUIDFromBytes("WRBDrones-DroneLoader".toByteArray(StandardCharsets.UTF_8)),
+            "[WRB_Drone]",
+        )
+        private val OPERATOR_POS_X: EntityDataAccessor<Float> =
+            SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.FLOAT)
+        private val OPERATOR_POS_Y: EntityDataAccessor<Float> =
+            SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.FLOAT)
+        private val OPERATOR_POS_Z: EntityDataAccessor<Float> =
+            SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.FLOAT)
+        private val OPERATOR_POS_VALID: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.BOOLEAN)
+
+        @Volatile private var dataAccessorsInitialized = false
+        private var displayEntityField: Field? = null
+        private var displayEntityTagField: Field? = null
+        private var displayDataField: Field? = null
+        private var maxAmmoField: Field? = null
+        private var ammoField: Field? = null
+
+        @Synchronized
+        private fun initDataAccessorFields() {
+            if (dataAccessorsInitialized) {
+                return
+            }
+            try {
+                displayEntityField = DroneEntity::class.java.getDeclaredField("DISPLAY_ENTITY")
+                displayEntityTagField = DroneEntity::class.java.getDeclaredField("DISPLAY_ENTITY_TAG")
+                displayDataField = DroneEntity::class.java.getDeclaredField("DISPLAY_DATA")
+                maxAmmoField = DroneEntity::class.java.getDeclaredField("MAX_AMMO")
+                var vehicleEntityClass: Class<*>? = DroneEntity::class.java.superclass
+                if (vehicleEntityClass != null) {
+                    ammoField = try {
+                        vehicleEntityClass.getDeclaredField("AMMO")
+                    } catch (_: NoSuchFieldException) {
+                        try {
+                            vehicleEntityClass = Class.forName("com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity")
+                            vehicleEntityClass.getDeclaredField("AMMO")
+                        } catch (_: Exception) {
+                            vehicleEntityClass.declaredFields.firstOrNull {
+                                it.name == "AMMO" ||
+                                    (it.type.name.contains("EntityDataAccessor") && it.name.uppercase().contains("AMMO"))
+                            }
+                        }
+                    }
+                }
+                listOf(displayEntityField, displayEntityTagField, displayDataField, maxAmmoField, ammoField).forEach {
+                    it?.isAccessible = true
+                }
+            } catch (_: Exception) {
+            } finally {
+                dataAccessorsInitialized = true
+            }
+        }
+
+        @JvmStatic
+        fun getDisplayEntityAccessor(): EntityDataAccessor<String>? =
+            getAccessor(displayEntityField)
+
+        @JvmStatic
+        fun getDisplayEntityTagAccessor(): EntityDataAccessor<CompoundTag>? =
+            getAccessor(displayEntityTagField)
+
+        @JvmStatic
+        fun getDisplayDataAccessor(): EntityDataAccessor<List<Float>>? =
+            getAccessor(displayDataField)
+
+        @JvmStatic
+        fun getMaxAmmoAccessor(): EntityDataAccessor<Int>? =
+            getAccessor(maxAmmoField)
+
+        @JvmStatic
+        fun getAmmoAccessor(): EntityDataAccessor<Int>? {
+            initDataAccessorFields()
+            ammoField?.let { return getAccessor(it) }
+            return try {
+                val field = DroneEntity::class.java.superclass?.getDeclaredField("AMMO") ?: return null
+                field.isAccessible = true
+                field.get(null) as? EntityDataAccessor<Int>
+            } catch (_: Exception) {
+                try {
+                    val field = Class.forName("com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity")
+                        .getDeclaredField("AMMO")
+                    field.isAccessible = true
+                    field.get(null) as? EntityDataAccessor<Int>
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        }
+
+        private fun <T> getAccessor(field: Field?): EntityDataAccessor<T>? {
+            initDataAccessorFields()
+            return try {
+                field?.get(null) as? EntityDataAccessor<T>
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+}
