@@ -273,8 +273,6 @@ abstract class AddonDroneEntity(
         updateOperatorPosition()
 
         unlinkAllLinkedMonitors(serverLevel)
-        createCustomExplosion().radius(3.5f).damage(8.0f).explode()
-        discard()
     }
 
     override fun baseTick() {
