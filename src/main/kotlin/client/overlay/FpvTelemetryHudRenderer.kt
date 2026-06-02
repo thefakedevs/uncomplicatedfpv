@@ -228,8 +228,7 @@ object FpvTelemetryHudRenderer {
         if (signal <= 20) WARNING_COLOR else HUD_COLOR
 
     private fun signalPercent(context: DroneOverlayContext): Int {
-        val maxDistance = DroneSignalRules.maxDistance(context.drone) ?: return 100
-        return DroneSignalRules.signalPercent(context.distanceFromOperator, maxDistance)
+        return DroneSignalRules.signalPercent(context.signalQuality)
     }
 
     private fun azimuthDegrees(yaw: Float): Int =

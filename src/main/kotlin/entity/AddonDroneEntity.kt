@@ -39,6 +39,7 @@ import net.minecraftforge.common.util.FakePlayerFactory
 import net.minecraftforge.event.TickEvent
 import net.minecraftforge.items.ItemHandlerHelper
 import net.minecraftforge.registries.ForgeRegistries
+import ru.lavafrai.uncomplicatedfpv.config.ServerConfig
 import ru.lavafrai.uncomplicatedfpv.registry.ModEntityTypes
 import ru.lavafrai.uncomplicatedfpv.registry.ModItems as AddonItems
 import ru.lavafrai.uncomplicatedfpv.registry.ModSounds
@@ -56,12 +57,14 @@ abstract class AddonDroneEntity(
 ) : DroneEntity(type as EntityType<DroneEntity>, level) {
     private var controlSession: ControlSession? = null
     private var operatorPosition: Vec3? = null
+    private var signalRecalcTicks = 0
 
     init {
         entityData.define(OPERATOR_POS_X, 0.0f)
         entityData.define(OPERATOR_POS_Y, 0.0f)
         entityData.define(OPERATOR_POS_Z, 0.0f)
         entityData.define(OPERATOR_POS_VALID, false)
+        entityData.define(SIGNAL_QUALITY, 1.0f)
     }
 
     override fun getEngineSound(): SoundEvent = ModSounds.FPV_DRONE_ENGINE.get()
@@ -197,6 +200,9 @@ abstract class AddonDroneEntity(
         )
     }
 
+    fun getSignalQuality(): Double =
+        entityData.get(SIGNAL_QUALITY).toDouble().coerceIn(0.0, 1.0)
+
     private fun updateOperatorPosition() {
         val pos = controlSession?.originPos ?: operatorPosition
         if (pos != null) {
@@ -214,6 +220,29 @@ abstract class AddonDroneEntity(
         }
     }
 
+    private fun updateSignalQuality(force: Boolean = false) {
+        if (level().isClientSide) {
+            return
+        }
+
+        val origin = getOperatorPosition()
+        if (origin == null) {
+            entityData.set(SIGNAL_QUALITY, 1.0f)
+            signalRecalcTicks = 0
+            return
+        }
+
+        val interval = ServerConfig.SIGNAL_RECALC_INTERVAL_TICKS?.get() ?: 10
+        if (!force && signalRecalcTicks > 0) {
+            signalRecalcTicks -= 1
+            return
+        }
+
+        signalRecalcTicks = interval.coerceAtLeast(1) - 1
+        val sample = DroneSignalModel.evaluate(level(), this, origin)
+        entityData.set(SIGNAL_QUALITY, sample.quality.toFloat())
+    }
+
     fun beginRemoteControl(player: ServerPlayer): Boolean {
         val controllerId = entityData.get(DroneEntity.CONTROLLER)
         if (!controllerId.isNullOrEmpty() && controllerId != "undefined" && controllerId != player.stringUUID) {
@@ -222,12 +251,13 @@ abstract class AddonDroneEntity(
         if (controlSession == null) {
             controlSession = ControlSession(
                 player.level().dimension(),
-                player.position(),
+                player.getEyePosition(),
                 player.yRot,
                 player.xRot,
                 player.gameMode.gameModeForPlayer,
             )
             updateOperatorPosition()
+            updateSignalQuality(force = true)
         }
         return true
     }
@@ -243,6 +273,7 @@ abstract class AddonDroneEntity(
         controlSession = null
         operatorPosition = null
         updateOperatorPosition()
+        updateSignalQuality(force = true)
     }
 
     fun handleSignalLoss(source: ServerPlayer?) {
@@ -300,6 +331,7 @@ abstract class AddonDroneEntity(
             if (!isUsingMonitor && controlSession != null) {
                 endRemoteControl(controller)
             }
+            updateSignalQuality()
             if (isUsingMonitor && DroneSignalRules.isPastMaxDistance(this, getOperatorPosition())) {
                 handleSignalLoss(controller)
                 return
@@ -497,6 +529,8 @@ abstract class AddonDroneEntity(
             SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.FLOAT)
         private val OPERATOR_POS_VALID: EntityDataAccessor<Boolean> =
             SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.BOOLEAN)
+        private val SIGNAL_QUALITY: EntityDataAccessor<Float> =
+            SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.FLOAT)
 
         @Volatile private var dataAccessorsInitialized = false
         private var displayEntityField: Field? = null

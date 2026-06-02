@@ -16,9 +16,7 @@ object DroneSignalRules {
         origin?.let { sqrt(drone.position().distanceToSqr(it)) }
 
     fun signalPercent(drone: AddonDroneEntity, origin: Vec3?): Int {
-        val maxDistance = maxDistance(drone) ?: return 100
-        val distance = distanceFromOrigin(drone, origin) ?: return 100
-        return signalPercent(distance, maxDistance)
+        return signalPercent(drone.getSignalQuality())
     }
 
     fun signalPercent(distance: Double, maxDistance: Double): Int {
@@ -28,9 +26,16 @@ object DroneSignalRules {
         return ((1.0 - distance / maxDistance).coerceIn(0.0, 1.0) * 100.0).roundToInt()
     }
 
+    fun signalPercent(quality: Double): Int =
+        (quality.coerceIn(0.0, 1.0) * 100.0).roundToInt()
+
+    fun signalLossRatio(quality: Double): Double =
+        (1.0 - quality).coerceIn(0.0, 1.0)
+
     fun isPastMaxDistance(drone: AddonDroneEntity, origin: Vec3?): Boolean {
-        val maxDistance = maxDistance(drone) ?: return false
-        val distance = distanceFromOrigin(drone, origin) ?: return false
-        return distance > maxDistance
+        if (origin == null) {
+            return false
+        }
+        return drone.getSignalQuality() <= 0.0
     }
 }

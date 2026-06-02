@@ -13,6 +13,9 @@ object ServerConfig {
     @JvmField var FPV_NOISE_TILE_SIZE: ForgeConfigSpec.IntValue? = null
     @JvmField var FPV_MAX_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var NOISE_BLACKOUT_DISTANCE_PERCENT: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var SIGNAL_OBSTRUCTIONS_ENABLED: ForgeConfigSpec.BooleanValue? = null
+    @JvmField var SIGNAL_RECALC_INTERVAL_TICKS: ForgeConfigSpec.IntValue? = null
+    @JvmField var SIGNAL_OBSTRUCTION_LOSS_MULTIPLIER: ForgeConfigSpec.DoubleValue? = null
     @JvmField var MAVIC_MAX_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var MAVIC_SIGNAL_LOSS_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_RADIUS: ForgeConfigSpec.DoubleValue? = null
@@ -52,6 +55,12 @@ object ServerConfig {
         builder.push("drone_signal")
         builder.comment("Last percent of max signal distance where analog noise becomes nearly opaque before signal loss")
         NOISE_BLACKOUT_DISTANCE_PERCENT = builder.defineInRange("blackout_distance_percent", 15.0, 0.0, 25.0)
+        builder.comment("Enable straight-line signal attenuation from blocks between operator and drone")
+        SIGNAL_OBSTRUCTIONS_ENABLED = builder.define("obstructions_enabled", true)
+        builder.comment("How often controlled drones recalculate signal quality on the server, in ticks")
+        SIGNAL_RECALC_INTERVAL_TICKS = builder.defineInRange("recalc_interval_ticks", 10, 1, 100)
+        builder.comment("Multiplier for block obstruction losses in dB")
+        SIGNAL_OBSTRUCTION_LOSS_MULTIPLIER = builder.defineInRange("obstruction_loss_multiplier", 1.0, 0.0, 10.0)
         builder.pop()
 
         builder.push("mavic_drone")
