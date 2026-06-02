@@ -45,7 +45,7 @@ class ExitDroneControlPacket {
             if (controllerId.isNullOrEmpty() || controllerId == "undefined") {
                 return
             }
-            if (sender.stringUUID != controllerId || sender.vehicle != drone) {
+            if (sender.stringUUID != controllerId) {
                 return
             }
 

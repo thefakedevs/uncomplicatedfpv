@@ -251,19 +251,26 @@ abstract class AddonDroneEntity(
             return
         }
 
+        val previousControllerId = entityData.get(DroneEntity.CONTROLLER)
+        resetControlInputs()
+        entityData.set(DroneEntity.LINKED, false)
+        entityData.set(DroneEntity.CONTROLLER, "none")
+
         if (source != null) {
-            endRemoteControl(source)
+            unlinkMonitorsFromPlayer(source, stringUUID, SuperbItems.MONITOR.get())
         } else {
-            val controllerId = entityData.get(DroneEntity.CONTROLLER)
-            val controller = if (!controllerId.isNullOrEmpty() && controllerId != "undefined") {
-                EntityFindUtil.findPlayer(serverLevel, controllerId)
+            val controller = if (!previousControllerId.isNullOrEmpty() && previousControllerId != "undefined" && previousControllerId != "none") {
+                EntityFindUtil.findPlayer(serverLevel, previousControllerId)
             } else {
                 null
             }
             if (controller is ServerPlayer) {
-                endRemoteControl(controller)
+                unlinkMonitorsFromPlayer(controller, stringUUID, SuperbItems.MONITOR.get())
             }
         }
+        controlSession = null
+        operatorPosition = null
+        updateOperatorPosition()
 
         unlinkAllLinkedMonitors(serverLevel)
         createCustomExplosion().radius(3.5f).damage(8.0f).explode()
@@ -338,9 +345,26 @@ abstract class AddonDroneEntity(
         for (stack in stacks) {
             val tag = stack.tag
             if (!stack.isEmpty && stack.`is`(monitorItem) && tag != null && tag.getString("LinkedDrone") == droneId) {
+                tag.putBoolean("Using", false)
                 Monitor.disLink(stack, player)
             }
         }
+    }
+
+    private fun resetControlInputs() {
+        setLeftInputDown(false)
+        setRightInputDown(false)
+        setForwardInputDown(false)
+        setBackInputDown(false)
+        setUpInputDown(false)
+        setDownInputDown(false)
+        fire = false
+        persistentData.putBoolean("left", false)
+        persistentData.putBoolean("right", false)
+        persistentData.putBoolean("forward", false)
+        persistentData.putBoolean("backward", false)
+        persistentData.putBoolean("up", false)
+        persistentData.putBoolean("down", false)
     }
 
     @OnlyIn(Dist.CLIENT)

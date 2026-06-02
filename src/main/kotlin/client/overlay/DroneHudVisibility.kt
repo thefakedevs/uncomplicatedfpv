@@ -5,7 +5,6 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraftforge.client.event.InputEvent
 import net.minecraftforge.client.event.RenderGuiOverlayEvent
 import net.minecraftforge.client.event.RenderHandEvent
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay
 import net.minecraftforge.event.TickEvent
 import org.lwjgl.glfw.GLFW
 import ru.lavafrai.uncomplicatedfpv.UncomplicatedFpv
@@ -13,8 +12,6 @@ import ru.lavafrai.uncomplicatedfpv.UncomplicatedFpv
 object DroneHudVisibility {
     private val DRONE_HUD = UncomplicatedFpv.id("uncomplicatedfpv_drone_hud")
     private val MAVIC_HUD = UncomplicatedFpv.id("uncomplicatedfpv_mavic_hud")
-    private val SUPERB_WARFARE_DRONE_HUD = ResourceLocation.fromNamespaceAndPath("superbwarfare", "superbwarfare_drone_hud")
-    private val CROSSHAIR = VanillaGuiOverlay.CROSSHAIR.id()
     private var lastHideGuiToggleTick = Long.MIN_VALUE
     private var f1HandledUntilRelease = false
 
@@ -76,12 +73,12 @@ object DroneHudVisibility {
     fun onRenderGuiOverlayPre(event: RenderGuiOverlayEvent.Pre) {
         val overlayId = event.overlay.id()
         val controllingDrone = isControllingAddonDrone()
-        if (controllingDrone && overlayId == CROSSHAIR) {
+        if (controllingDrone && !isAddonDroneOverlay(overlayId)) {
             event.isCanceled = true
             return
         }
 
-        if (droneHudOnly && !isDroneOverlay(overlayId)) {
+        if (droneHudOnly && !isAddonDroneOverlay(overlayId)) {
             event.isCanceled = true
         }
     }
@@ -119,6 +116,6 @@ object DroneHudVisibility {
         }
     }
 
-    private fun isDroneOverlay(id: ResourceLocation): Boolean =
-        id == DRONE_HUD || id == MAVIC_HUD || id == SUPERB_WARFARE_DRONE_HUD
+    private fun isAddonDroneOverlay(id: ResourceLocation): Boolean =
+        id == DRONE_HUD || id == MAVIC_HUD
 }
