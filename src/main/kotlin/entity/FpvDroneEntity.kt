@@ -19,6 +19,10 @@ class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDro
     override fun getAllowedAttachments(): Set<String> = ALLOWED_ATTACHMENTS
 
     override fun baseTick() {
+        if (!level().isClientSide && fire && !canDetonateNow()) {
+            fire = false
+        }
+
         if (!level().isClientSide && isSignalLost()) {
             prepareFailsafeTick()
         }
@@ -84,6 +88,15 @@ class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDro
         }
         val display = getDisplayEntityAccessor()?.let { entityData.get(it) }.orEmpty()
         return display in ALLOWED_ATTACHMENTS || ALLOWED_ATTACHMENTS.any { display.contains(it.substringAfter(':')) }
+    }
+
+    private fun canDetonateNow(): Boolean {
+        val currentItem = currentAttachedItem()
+        if (currentItem == null || currentItem.isEmpty || getItemId(currentItem) !in ALLOWED_ATTACHMENTS) {
+            return false
+        }
+        val ammoAccessor = getAmmoAccessor() ?: return false
+        return entityData.get(ammoAccessor) > 0
     }
 
     private fun currentAttachedItem(): ItemStack? =

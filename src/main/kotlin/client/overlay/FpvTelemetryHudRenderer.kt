@@ -17,6 +17,8 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 object FpvTelemetryHudRenderer {
+    private const val FRAME_TEXTURE_WIDTH = 1920
+    private const val FRAME_TEXTURE_HEIGHT = 1080
     private const val HUD_COLOR = 0xFFE8FFE1.toInt()
     private const val DIM_COLOR = 0xFF9BFF8F.toInt()
     private const val PANEL_COLOR = 0x76000000
@@ -133,7 +135,7 @@ object FpvTelemetryHudRenderer {
     private fun drawHorizon(graphics: GuiGraphics, centerX: Int, centerY: Int, drone: AddonDroneEntity, partialTick: Float) {
         val pose = graphics.pose()
         val roll = drone.getRoll(partialTick)
-        val pitchOffset = Mth.clamp(drone.getBodyPitch(partialTick) * 1.4f, -42.0f, 42.0f).roundToInt()
+        val pitchOffset = Mth.clamp(-drone.getBodyPitch(partialTick) * 1.4f, -42.0f, 42.0f).roundToInt()
         val length = 145
 
         pose.pushPose()
@@ -266,14 +268,25 @@ object FpvTelemetryHudRenderer {
     }
 
     private fun safeArea(screenWidth: Int, screenHeight: Int): SafeArea {
-        val horizontalInset = maxOf(52, (screenWidth * 0.13f).roundToInt())
-        val topInset = maxOf(34, (screenHeight * 0.075f).roundToInt())
-        val bottomInset = maxOf(44, (screenHeight * 0.10f).roundToInt())
+        val scale = maxOf(
+            screenWidth.toDouble() / FRAME_TEXTURE_WIDTH.toDouble(),
+            screenHeight.toDouble() / FRAME_TEXTURE_HEIGHT.toDouble(),
+        )
+        val frameWidth = (FRAME_TEXTURE_WIDTH * scale).roundToInt()
+        val frameHeight = (FRAME_TEXTURE_HEIGHT * scale).roundToInt()
+        val frameX = (screenWidth - frameWidth) / 2
+        val frameY = (screenHeight - frameHeight) / 2
+        val frameRight = frameX + frameWidth
+        val frameBottom = frameY + frameHeight
+
+        val horizontalInset = maxOf(52, (frameWidth * 0.13f).roundToInt())
+        val topInset = maxOf(42, (frameHeight * 0.075f).roundToInt()) + 8
+        val bottomInset = maxOf(44, (frameHeight * 0.10f).roundToInt()) + 6
         return SafeArea(
-            left = horizontalInset,
-            top = topInset,
-            right = screenWidth - horizontalInset,
-            bottom = screenHeight - bottomInset,
+            left = (frameX + horizontalInset).coerceIn(0, screenWidth),
+            top = (frameY + topInset).coerceIn(0, screenHeight),
+            right = (frameRight - horizontalInset).coerceIn(0, screenWidth),
+            bottom = (frameBottom - bottomInset).coerceIn(0, screenHeight),
             centerX = screenWidth / 2,
             centerY = screenHeight / 2,
         )
