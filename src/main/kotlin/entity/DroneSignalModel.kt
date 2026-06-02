@@ -35,7 +35,9 @@ object DroneSignalModel {
         }
         val totalLossDb = distanceLossDb + obstructionLossDb
         val effectiveDistance = distanceFromLossDb(totalLossDb)
-        val quality = (1.0 - effectiveDistance / maxDistance).coerceIn(0.0, 1.0)
+        val linkBudgetDb = maxDistanceLossDb + (ServerConfig.SIGNAL_LINK_MARGIN_DB?.get() ?: 4.0)
+        val fadeRangeDb = (ServerConfig.SIGNAL_FADE_RANGE_DB?.get() ?: 20.0).coerceAtLeast(1.0)
+        val quality = ((linkBudgetDb - totalLossDb) / fadeRangeDb).coerceIn(0.0, 1.0)
 
         return DroneSignalSample(
             quality = quality,
@@ -139,22 +141,22 @@ object DroneSignalModel {
             return 0.0
         }
 
-        val id = ForgeRegistries.BLOCKS.getKey(state.block) ?: return 3.0
+        val id = ForgeRegistries.BLOCKS.getKey(state.block) ?: return 1.0
         val path = id.path
         if (isRadioTransparentVegetation(path) || state.getCollisionShape(level, pos).isEmpty) {
             return 0.0
         }
 
         return when {
-            !state.fluidState.isEmpty -> 0.2
-            path.contains("glass") -> 0.4
-            path.contains("wool") || path.contains("carpet") -> 1.0
-            path.contains("planks") || path.contains("log") || path.contains("wood") -> 2.0
-            path.contains("dirt") || path.contains("grass") || path.contains("mud") -> 2.4
-            path.contains("sand") || path.contains("gravel") -> 2.8
-            path.contains("stone") || path.contains("brick") || path.contains("slate") || path.contains("concrete") -> 4.0
-            path.contains("iron") || path.contains("steel") || path.contains("copper") || path.contains("gold") || path.contains("netherite") -> 7.0
-            else -> 3.0
+            !state.fluidState.isEmpty -> 0.1
+            path.contains("glass") -> 0.15
+            path.contains("wool") || path.contains("carpet") -> 0.25
+            path.contains("planks") || path.contains("log") || path.contains("wood") -> 0.6
+            path.contains("dirt") || path.contains("grass") || path.contains("mud") -> 0.9
+            path.contains("sand") || path.contains("gravel") -> 1.0
+            path.contains("stone") || path.contains("brick") || path.contains("slate") || path.contains("concrete") -> 1.2
+            path.contains("iron") || path.contains("steel") || path.contains("copper") || path.contains("gold") || path.contains("netherite") -> 5.0
+            else -> 1.0
         }
     }
 

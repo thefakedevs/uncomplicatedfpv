@@ -16,6 +16,8 @@ object ServerConfig {
     @JvmField var SIGNAL_OBSTRUCTIONS_ENABLED: ForgeConfigSpec.BooleanValue? = null
     @JvmField var SIGNAL_RECALC_INTERVAL_TICKS: ForgeConfigSpec.IntValue? = null
     @JvmField var SIGNAL_OBSTRUCTION_LOSS_MULTIPLIER: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var SIGNAL_LINK_MARGIN_DB: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var SIGNAL_FADE_RANGE_DB: ForgeConfigSpec.DoubleValue? = null
     @JvmField var MAVIC_MAX_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var MAVIC_SIGNAL_LOSS_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_RADIUS: ForgeConfigSpec.DoubleValue? = null
@@ -61,6 +63,10 @@ object ServerConfig {
         SIGNAL_RECALC_INTERVAL_TICKS = builder.defineInRange("recalc_interval_ticks", 10, 1, 100)
         builder.comment("Multiplier for block obstruction losses in dB")
         SIGNAL_OBSTRUCTION_LOSS_MULTIPLIER = builder.defineInRange("obstruction_loss_multiplier", 1.0, 0.0, 10.0)
+        builder.comment("Extra dB reserve before total signal loss; helps short obstructions degrade signal instead of killing it instantly")
+        SIGNAL_LINK_MARGIN_DB = builder.defineInRange("link_margin_db", 4.0, 0.0, 40.0)
+        builder.comment("dB span used to map remaining link budget into signal quality")
+        SIGNAL_FADE_RANGE_DB = builder.defineInRange("fade_range_db", 20.0, 1.0, 80.0)
         builder.pop()
 
         builder.push("mavic_drone")

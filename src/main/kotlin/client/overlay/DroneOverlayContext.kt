@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
 import ru.lavafrai.uncomplicatedfpv.config.ServerConfig
 import ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity
+import ru.lavafrai.uncomplicatedfpv.entity.DroneSignalModel
 import ru.lavafrai.uncomplicatedfpv.entity.DroneSignalRules
 import ru.lavafrai.uncomplicatedfpv.entity.FpvDroneEntity
 import ru.lavafrai.uncomplicatedfpv.entity.MavicDroneNoDropEntity
@@ -106,7 +107,10 @@ data class DroneOverlayContext(
             if (maxDistance <= 0.0) {
                 return 1.0
             }
-            return (1.0 - distance / maxDistance).coerceIn(0.0, 1.0)
+            val linkBudgetDb = DroneSignalModel.distanceLossDb(maxDistance) +
+                (ServerConfig.SIGNAL_LINK_MARGIN_DB?.get() ?: 4.0)
+            val fadeRangeDb = (ServerConfig.SIGNAL_FADE_RANGE_DB?.get() ?: 20.0).coerceAtLeast(1.0)
+            return ((linkBudgetDb - DroneSignalModel.distanceLossDb(distance)) / fadeRangeDb).coerceIn(0.0, 1.0)
         }
 
         private fun intensityBetweenQualities(quality: Double, startQuality: Double, endQuality: Double): Double {
