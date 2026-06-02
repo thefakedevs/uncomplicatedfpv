@@ -50,19 +50,37 @@ class MavicDroneWithDropEntity(type: EntityType<out DroneEntity>, level: Level) 
     }
 
     override fun baseTick() {
+        if (!level().isClientSide && fire && !canDropNow()) {
+            fire = false
+        }
         super.baseTick()
         if (!level().isClientSide) {
-            try {
-                val field = DroneEntity::class.java.getDeclaredField("currentItem")
-                field.isAccessible = true
-                val currentItem = field.get(this) as? ItemStack
-                if (currentItem != null && !currentItem.isEmpty && getItemId(currentItem) == "superbwarfare:rgo_grenade") {
-                    clampGrenadeAmmo(currentItem, null)
-                }
-            } catch (_: Exception) {
+            val currentItem = currentAttachedItem()
+            if (currentItem != null && !currentItem.isEmpty && getItemId(currentItem) == "superbwarfare:rgo_grenade") {
+                clampGrenadeAmmo(currentItem, null)
             }
         }
     }
+
+    fun hasDropAmmo(): Boolean = canDropNow()
+
+    private fun canDropNow(): Boolean {
+        val currentItem = currentAttachedItem()
+        if (currentItem == null || currentItem.isEmpty || getItemId(currentItem) != "superbwarfare:rgo_grenade") {
+            return false
+        }
+        val ammoAccessor = getAmmoAccessor() ?: return false
+        return entityData.get(ammoAccessor) > 0
+    }
+
+    private fun currentAttachedItem(): ItemStack? =
+        try {
+            val field = DroneEntity::class.java.getDeclaredField("currentItem")
+            field.isAccessible = true
+            field.get(this) as? ItemStack
+        } catch (_: Exception) {
+            null
+        }
 
     private fun clampGrenadeAmmo(stack: ItemStack, player: Player?) {
         val ammoAccessor = getAmmoAccessor() ?: return

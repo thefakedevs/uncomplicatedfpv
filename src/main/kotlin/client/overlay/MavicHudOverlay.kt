@@ -16,7 +16,8 @@ class MavicHudOverlay : IGuiOverlay {
         val drone = context.drone
         if (drone !is MavicDroneWithDropEntity && drone !is MavicDroneNoDropEntity) return
 
+        MavicTelemetryHudRenderer.render(graphics, screenWidth, screenHeight, context)
         DroneDigitalNoiseRenderer.render(graphics, screenWidth, screenHeight, context.noiseIntensity, context.signalBlackoutIntensity)
-        DroneCameraFrameRenderer.render(graphics, screenWidth, screenHeight)
+//        DroneCameraFrameRenderer.render(graphics, screenWidth, screenHeight)
     }
 }
