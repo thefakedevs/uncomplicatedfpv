@@ -54,6 +54,13 @@ object FpvTelemetryHudRenderer {
         RenderSystem.disableBlend()
     }
 
+    fun renderSignalLost(graphics: GuiGraphics, screenWidth: Int, screenHeight: Int) {
+        RenderSystem.enableBlend()
+        RenderSystem.defaultBlendFunc()
+        drawSignalLost(graphics, Minecraft.getInstance().font, screenWidth, screenHeight)
+        RenderSystem.disableBlend()
+    }
+
     private fun drawTopTelemetry(
         graphics: GuiGraphics,
         font: Font,
@@ -172,6 +179,25 @@ object FpvTelemetryHudRenderer {
     ) {
         val text = String.format(Locale.US, "%s   %s", signedCoordinate(drone.x), signedCoordinate(drone.z))
         drawTextBlock(graphics, font, listOf(text), safeArea.centerX - font.width(text) / 2, safeArea.bottom - 14)
+    }
+
+    private fun drawSignalLost(graphics: GuiGraphics, font: Font, screenWidth: Int, screenHeight: Int) {
+        val text = "SIGNAL LOST"
+        val scale = 2.4f
+        val pose = graphics.pose()
+        pose.pushPose()
+        pose.scale(scale, scale, 1.0f)
+        val x = ((screenWidth / scale) / 2.0f - font.width(text) / 2.0f).roundToInt()
+        val y = ((screenHeight / scale) * 0.36f).roundToInt()
+        graphics.fill(
+            x - 5,
+            y - 4,
+            x + font.width(text) + 5,
+            y + 13,
+            0xA0000000.toInt(),
+        )
+        graphics.drawString(font, text, x, y, WARNING_COLOR, false)
+        pose.popPose()
     }
 
     private fun drawPanelText(graphics: GuiGraphics, font: Font, text: String, x: Int, y: Int, color: Int = HUD_COLOR) {

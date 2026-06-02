@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
 import ru.lavafrai.uncomplicatedfpv.config.ServerConfig
 import ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity
-import ru.lavafrai.uncomplicatedfpv.entity.DroneSignalModel
 import ru.lavafrai.uncomplicatedfpv.entity.DroneSignalRules
 import ru.lavafrai.uncomplicatedfpv.entity.FpvDroneEntity
 import ru.lavafrai.uncomplicatedfpv.entity.MavicDroneNoDropEntity
@@ -36,6 +35,9 @@ data class DroneOverlayContext(
 
     val signalQuality: Double
         get() = drone.getSignalQuality()
+
+    val signalLost: Boolean
+        get() = drone.isSignalLost()
 
     companion object {
         fun current(mc: Minecraft = Minecraft.getInstance()): DroneOverlayContext? {
@@ -101,11 +103,10 @@ data class DroneOverlayContext(
         }
 
         private fun qualityAtDistance(distance: Double, maxDistance: Double): Double {
-            val maxLossDb = DroneSignalModel.distanceLossDb(maxDistance)
-            if (maxLossDb <= 0.0) {
+            if (maxDistance <= 0.0) {
                 return 1.0
             }
-            return (1.0 - DroneSignalModel.distanceLossDb(distance) / maxLossDb).coerceIn(0.0, 1.0)
+            return (1.0 - distance / maxDistance).coerceIn(0.0, 1.0)
         }
 
         private fun intensityBetweenQualities(quality: Double, startQuality: Double, endQuality: Double): Double {

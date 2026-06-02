@@ -16,6 +16,9 @@ class DroneHudOverlay : IGuiOverlay {
 
         FpvTelemetryHudRenderer.render(graphics, screenWidth, screenHeight, context, partialTick)
         DroneNoiseRenderer.render(graphics, screenWidth, screenHeight, context.noiseIntensity, context.signalBlackoutIntensity)
+        if (context.signalLost) {
+            FpvTelemetryHudRenderer.renderSignalLost(graphics, screenWidth, screenHeight)
+        }
         DroneCameraFrameRenderer.render(graphics, screenWidth, screenHeight)
     }
 }

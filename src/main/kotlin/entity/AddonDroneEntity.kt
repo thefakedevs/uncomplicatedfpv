@@ -65,6 +65,7 @@ abstract class AddonDroneEntity(
         entityData.define(OPERATOR_POS_Z, 0.0f)
         entityData.define(OPERATOR_POS_VALID, false)
         entityData.define(SIGNAL_QUALITY, 1.0f)
+        entityData.define(SIGNAL_LOST, false)
     }
 
     override fun getEngineSound(): SoundEvent = ModSounds.FPV_DRONE_ENGINE.get()
@@ -203,6 +204,9 @@ abstract class AddonDroneEntity(
     fun getSignalQuality(): Double =
         entityData.get(SIGNAL_QUALITY).toDouble().coerceIn(0.0, 1.0)
 
+    fun isSignalLost(): Boolean =
+        entityData.get(SIGNAL_LOST)
+
     private fun updateOperatorPosition() {
         val pos = controlSession?.originPos ?: operatorPosition
         if (pos != null) {
@@ -273,6 +277,7 @@ abstract class AddonDroneEntity(
         controlSession = null
         operatorPosition = null
         updateOperatorPosition()
+        entityData.set(SIGNAL_LOST, false)
         updateSignalQuality(force = true)
     }
 
@@ -284,6 +289,7 @@ abstract class AddonDroneEntity(
 
         val previousControllerId = entityData.get(DroneEntity.CONTROLLER)
         resetControlInputs()
+        entityData.set(SIGNAL_LOST, false)
         entityData.set(DroneEntity.LINKED, false)
         entityData.set(DroneEntity.CONTROLLER, "none")
 
@@ -332,15 +338,35 @@ abstract class AddonDroneEntity(
                 endRemoteControl(controller)
             }
             updateSignalQuality()
-            if (isUsingMonitor && DroneSignalRules.isPastMaxDistance(this, getOperatorPosition())) {
-                handleSignalLoss(controller)
-                return
+            if (isUsingMonitor) {
+                val signalLostNow = DroneSignalRules.isPastMaxDistance(this, getOperatorPosition())
+                if (signalLostNow) {
+                    if (!isSignalLost()) {
+                        entityData.set(SIGNAL_LOST, true)
+                        if (enterSignalLostState(controller)) {
+                            return
+                        }
+                    }
+                    tickSignalLostState(controller)
+                } else if (isSignalLost()) {
+                    entityData.set(SIGNAL_LOST, false)
+                    exitSignalLostState(controller)
+                }
             }
         }
         if (!level().isClientSide) {
             updateOperatorPosition()
         }
     }
+
+    protected open fun enterSignalLostState(controller: ServerPlayer?): Boolean {
+        handleSignalLoss(controller)
+        return true
+    }
+
+    protected open fun tickSignalLostState(controller: ServerPlayer?) = Unit
+
+    protected open fun exitSignalLostState(controller: ServerPlayer?) = Unit
 
     override fun remove(reason: RemovalReason) {
         val serverLevel = level() as? ServerLevel
@@ -381,7 +407,7 @@ abstract class AddonDroneEntity(
         }
     }
 
-    private fun resetControlInputs() {
+    protected fun resetControlInputs() {
         setLeftInputDown(false)
         setRightInputDown(false)
         setForwardInputDown(false)
@@ -531,6 +557,8 @@ abstract class AddonDroneEntity(
             SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.BOOLEAN)
         private val SIGNAL_QUALITY: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.FLOAT)
+        private val SIGNAL_LOST: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.BOOLEAN)
 
         @Volatile private var dataAccessorsInitialized = false
         private var displayEntityField: Field? = null
