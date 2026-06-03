@@ -2,20 +2,15 @@ package ru.lavafrai.uncomplicatedfpv.entity
 
 import net.minecraft.core.BlockPos
 import net.minecraft.world.level.Level
+import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.registries.ForgeRegistries
 import ru.lavafrai.uncomplicatedfpv.config.ServerConfig
-import kotlin.math.abs
-import kotlin.math.floor
-import kotlin.math.log10
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.pow
+import java.util.concurrent.ConcurrentHashMap
 
 object DroneSignalModel {
-    private const val REFERENCE_DISTANCE_BLOCKS = 1.0
-    private const val MAX_BLOCKS_PER_RAY = 2048
+    private val blockLossCache = ConcurrentHashMap<Block, Double>()
 
     fun evaluate(level: Level, drone: AddonDroneEntity, origin: Vec3?): DroneSignalSample {
         origin ?: return DroneSignalSample.full
@@ -25,130 +20,86 @@ object DroneSignalModel {
             return DroneSignalSample.full
         }
 
-        val distance = drone.position().distanceTo(origin)
-        val distanceLossDb = distanceLossDb(distance)
-        val maxDistanceLossDb = distanceLossDb(maxDistance)
-        val obstructionLossDb = if (ServerConfig.SIGNAL_OBSTRUCTIONS_ENABLED?.get() == false) {
-            0.0
-        } else {
-            traceObstructionLossDb(level, origin, drone.position())
-        }
-        val totalLossDb = distanceLossDb + obstructionLossDb
-        val effectiveDistance = distanceFromLossDb(totalLossDb)
-        val linkBudgetDb = maxDistanceLossDb + (ServerConfig.SIGNAL_LINK_MARGIN_DB?.get() ?: 4.0)
-        val fadeRangeDb = (ServerConfig.SIGNAL_FADE_RANGE_DB?.get() ?: 20.0).coerceAtLeast(1.0)
-        val quality = ((linkBudgetDb - totalLossDb) / fadeRangeDb).coerceIn(0.0, 1.0)
+        val result = SignalPropagationEngine.evaluate(
+            sampler = LevelSignalBlockSampler(level),
+            start = origin.toSignalPoint(),
+            end = drone.position().toSignalPoint(),
+            config = SignalPropagationConfig(
+                maxDistanceBlocks = maxDistance,
+                obstructionsEnabled = ServerConfig.SIGNAL_OBSTRUCTIONS_ENABLED?.get() != false,
+                obstructionLossMultiplier = ServerConfig.SIGNAL_OBSTRUCTION_LOSS_MULTIPLIER?.get() ?: 1.0,
+                linkMarginDb = ServerConfig.SIGNAL_LINK_MARGIN_DB?.get() ?: 4.0,
+                fadeRangeDb = ServerConfig.SIGNAL_FADE_RANGE_DB?.get() ?: 20.0,
+                frequencyMhz = ServerConfig.SIGNAL_FREQUENCY_MHZ?.get() ?: 2400.0,
+                baseRayCount = ServerConfig.SIGNAL_BASE_RAY_COUNT?.get() ?: 5,
+                maxRaySegments = ServerConfig.SIGNAL_MAX_RAY_SEGMENTS?.get() ?: 13,
+                diffractionEnabled = ServerConfig.SIGNAL_DIFFRACTION_ENABLED?.get() != false,
+                diffractionPenaltyDb = ServerConfig.SIGNAL_DIFFRACTION_PENALTY_DB?.get() ?: 8.0,
+                diffractionOffsetBlocks = ServerConfig.SIGNAL_DIFFRACTION_OFFSET_BLOCKS?.get() ?: 8.0,
+            ),
+        )
 
         return DroneSignalSample(
-            quality = quality,
-            distanceBlocks = distance,
-            effectiveDistanceBlocks = effectiveDistance,
-            distanceLossDb = distanceLossDb,
-            obstructionLossDb = obstructionLossDb,
-            totalLossDb = totalLossDb,
-            maxLossDb = maxDistanceLossDb,
+            quality = result.quality,
+            distanceBlocks = result.distanceBlocks,
+            effectiveDistanceBlocks = result.effectiveDistanceBlocks,
+            distanceLossDb = result.distanceLossDb,
+            obstructionLossDb = result.obstructionLossDb,
+            totalLossDb = result.totalLossDb,
+            maxLossDb = result.maxLossDb,
+            directLossDb = result.directLossDb,
+            diffractedLossDb = result.diffractedLossDb,
+            raySegments = result.raySegments,
+            visitedBlocks = result.visitedBlocks,
         )
     }
 
-    fun distanceLossDb(distanceBlocks: Double): Double {
-        val normalized = max(distanceBlocks, REFERENCE_DISTANCE_BLOCKS) / REFERENCE_DISTANCE_BLOCKS
-        return 20.0 * log10(normalized)
-    }
+    fun distanceLossDb(distanceBlocks: Double): Double =
+        SignalPropagationEngine.distanceLossDb(distanceBlocks)
 
     fun distanceFromLossDb(lossDb: Double): Double =
-        REFERENCE_DISTANCE_BLOCKS * 10.0.pow(lossDb / 20.0)
+        SignalPropagationEngine.distanceFromLossDb(lossDb)
 
-    private fun traceObstructionLossDb(level: Level, start: Vec3, end: Vec3): Double {
-        val delta = end.subtract(start)
-        val rayLength = delta.length()
-        if (rayLength <= 0.0) {
-            return 0.0
+    private fun Vec3.toSignalPoint(): SignalPoint =
+        SignalPoint(x, y, z)
+
+    private class LevelSignalBlockSampler(private val level: Level) : SignalBlockLossSampler {
+        private val mutablePos = BlockPos.MutableBlockPos()
+
+        override fun isAvailable(x: Int, y: Int, z: Int): Boolean {
+            mutablePos.set(x, y, z)
+            return level.hasChunkAt(mutablePos)
         }
 
-        val mutablePos = BlockPos.MutableBlockPos()
-        var blockX = floor(start.x).toInt()
-        var blockY = floor(start.y).toInt()
-        var blockZ = floor(start.z).toInt()
-        val endBlockX = floor(end.x).toInt()
-        val endBlockY = floor(end.y).toInt()
-        val endBlockZ = floor(end.z).toInt()
-        val stepX = sign(delta.x)
-        val stepY = sign(delta.y)
-        val stepZ = sign(delta.z)
-        var tMaxX = firstBoundaryT(start.x, delta.x, blockX, stepX)
-        var tMaxY = firstBoundaryT(start.y, delta.y, blockY, stepY)
-        var tMaxZ = firstBoundaryT(start.z, delta.z, blockZ, stepZ)
-        val tDeltaX = axisDeltaT(delta.x)
-        val tDeltaY = axisDeltaT(delta.y)
-        val tDeltaZ = axisDeltaT(delta.z)
-        var t = 0.0
-        var visitedBlocks = 0
-        var lossDb = 0.0
-        val multiplier = ServerConfig.SIGNAL_OBSTRUCTION_LOSS_MULTIPLIER?.get() ?: 1.0
-
-        while (t < 1.0 && visitedBlocks < MAX_BLOCKS_PER_RAY) {
-            val isEndBlock = blockX == endBlockX && blockY == endBlockY && blockZ == endBlockZ
-            val nextT = if (isEndBlock) 1.0 else min(min(tMaxX, tMaxY), min(tMaxZ, 1.0))
-            val segmentLength = ((nextT - t).coerceAtLeast(0.0)) * rayLength
-            mutablePos.set(blockX, blockY, blockZ)
-
-            if (segmentLength > 0.0 && level.hasChunkAt(mutablePos)) {
-                lossDb += blockLossDb(level, mutablePos, level.getBlockState(mutablePos)) * segmentLength * multiplier
-            }
-
-            if (nextT >= 1.0 || isEndBlock) {
-                break
-            }
-
-            t = nextT
-            if (tMaxX == nextT) {
-                blockX += stepX
-                tMaxX += tDeltaX
-            }
-            if (tMaxY == nextT) {
-                blockY += stepY
-                tMaxY += tDeltaY
-            }
-            if (tMaxZ == nextT) {
-                blockZ += stepZ
-                tMaxZ += tDeltaZ
-            }
-            visitedBlocks += 1
+        override fun lossDbPerBlock(x: Int, y: Int, z: Int): Double {
+            mutablePos.set(x, y, z)
+            return blockLossDb(level, mutablePos, level.getBlockState(mutablePos))
         }
-
-        return lossDb
     }
-
-    private fun sign(value: Double): Int = when {
-        value > 0.0 -> 1
-        value < 0.0 -> -1
-        else -> 0
-    }
-
-    private fun firstBoundaryT(startAxis: Double, deltaAxis: Double, blockAxis: Int, step: Int): Double {
-        if (step == 0) {
-            return Double.POSITIVE_INFINITY
-        }
-        val boundary = if (step > 0) blockAxis + 1.0 else blockAxis.toDouble()
-        return ((boundary - startAxis) / deltaAxis).coerceAtLeast(0.0)
-    }
-
-    private fun axisDeltaT(deltaAxis: Double): Double =
-        if (deltaAxis == 0.0) Double.POSITIVE_INFINITY else 1.0 / abs(deltaAxis)
 
     private fun blockLossDb(level: Level, pos: BlockPos, state: BlockState): Double {
         if (state.isAir) {
             return 0.0
         }
 
-        val id = ForgeRegistries.BLOCKS.getKey(state.block) ?: return 1.0
-        val path = id.path
-        if (isRadioTransparentVegetation(path) || state.getCollisionShape(level, pos).isEmpty) {
+        if (!state.fluidState.isEmpty) {
+            return 0.1
+        }
+
+        if (state.getCollisionShape(level, pos).isEmpty) {
             return 0.0
         }
 
+        return blockLossCache.computeIfAbsent(state.block, ::baseBlockLossDb)
+    }
+
+    private fun baseBlockLossDb(block: Block): Double {
+        val id = ForgeRegistries.BLOCKS.getKey(block) ?: return 1.0
+        val path = id.path
+        if (isRadioTransparentVegetation(path)) {
+            return 0.0
+        }
         return when {
-            !state.fluidState.isEmpty -> 0.1
             path.contains("glass") -> 0.15
             path.contains("wool") || path.contains("carpet") -> 0.25
             path.contains("planks") || path.contains("log") || path.contains("wood") -> 0.6
@@ -190,6 +141,10 @@ data class DroneSignalSample(
     val obstructionLossDb: Double,
     val totalLossDb: Double,
     val maxLossDb: Double,
+    val directLossDb: Double = totalLossDb,
+    val diffractedLossDb: Double? = null,
+    val raySegments: Int = 0,
+    val visitedBlocks: Int = 0,
 ) {
     companion object {
         val full = DroneSignalSample(
@@ -200,6 +155,10 @@ data class DroneSignalSample(
             obstructionLossDb = 0.0,
             totalLossDb = 0.0,
             maxLossDb = 0.0,
+            directLossDb = 0.0,
+            diffractedLossDb = null,
+            raySegments = 0,
+            visitedBlocks = 0,
         )
     }
 }

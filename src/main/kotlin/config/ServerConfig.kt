@@ -18,6 +18,12 @@ object ServerConfig {
     @JvmField var SIGNAL_OBSTRUCTION_LOSS_MULTIPLIER: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SIGNAL_LINK_MARGIN_DB: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SIGNAL_FADE_RANGE_DB: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var SIGNAL_FREQUENCY_MHZ: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var SIGNAL_BASE_RAY_COUNT: ForgeConfigSpec.IntValue? = null
+    @JvmField var SIGNAL_MAX_RAY_SEGMENTS: ForgeConfigSpec.IntValue? = null
+    @JvmField var SIGNAL_DIFFRACTION_ENABLED: ForgeConfigSpec.BooleanValue? = null
+    @JvmField var SIGNAL_DIFFRACTION_PENALTY_DB: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var SIGNAL_DIFFRACTION_OFFSET_BLOCKS: ForgeConfigSpec.DoubleValue? = null
     @JvmField var MAVIC_MAX_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var MAVIC_SIGNAL_LOSS_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_RADIUS: ForgeConfigSpec.DoubleValue? = null
@@ -67,6 +73,18 @@ object ServerConfig {
         SIGNAL_LINK_MARGIN_DB = builder.defineInRange("link_margin_db", 4.0, 0.0, 40.0)
         builder.comment("dB span used to map remaining link budget into signal quality")
         SIGNAL_FADE_RANGE_DB = builder.defineInRange("fade_range_db", 20.0, 1.0, 80.0)
+        builder.comment("Radio frequency used for Fresnel-zone sampling, in MHz")
+        SIGNAL_FREQUENCY_MHZ = builder.defineInRange("frequency_mhz", 2400.0, 300.0, 6000.0)
+        builder.comment("Minimum number of Fresnel rays per signal calculation")
+        SIGNAL_BASE_RAY_COUNT = builder.defineInRange("base_ray_count", 5, 1, 9)
+        builder.comment("Hard cap for ray segments per signal calculation; detour paths use two segments each")
+        SIGNAL_MAX_RAY_SEGMENTS = builder.defineInRange("max_ray_segments", 13, 1, 25)
+        builder.comment("Enable cheap diffraction-style detour paths around heavy obstructions")
+        SIGNAL_DIFFRACTION_ENABLED = builder.define("diffraction_enabled", true)
+        builder.comment("Extra dB penalty applied to detour paths around obstructions")
+        SIGNAL_DIFFRACTION_PENALTY_DB = builder.defineInRange("diffraction_penalty_db", 8.0, 0.0, 40.0)
+        builder.comment("Minimum waypoint offset in blocks for detour paths around obstructions")
+        SIGNAL_DIFFRACTION_OFFSET_BLOCKS = builder.defineInRange("diffraction_offset_blocks", 8.0, 1.0, 64.0)
         builder.pop()
 
         builder.push("mavic_drone")

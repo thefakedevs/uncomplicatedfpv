@@ -295,8 +295,7 @@ object MavicTelemetryHudRenderer {
         }
 
     private fun signalPercent(context: DroneOverlayContext): Int {
-        val maxDistance = DroneSignalRules.maxDistance(context.drone) ?: return 100
-        return DroneSignalRules.signalPercent(context.distanceFromOperator, maxDistance)
+        return DroneSignalRules.signalPercent(context.signalQuality)
     }
 
     private fun batteryColor(percent: Int): Int =
