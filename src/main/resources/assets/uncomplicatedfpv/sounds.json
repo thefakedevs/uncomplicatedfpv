@@ -17,6 +17,46 @@
       }
     ]
   },
+  "fpv_signal_lost": {
+    "subtitle": "subtitles.uncomplicatedfpv.fpv_signal_lost",
+    "sounds": [
+      {
+        "attenuation_distance": 8,
+        "stream": false,
+        "name": "uncomplicatedfpv:siglost"
+      }
+    ]
+  },
+  "fpv_signal_low": {
+    "subtitle": "subtitles.uncomplicatedfpv.fpv_signal_low",
+    "sounds": [
+      {
+        "attenuation_distance": 8,
+        "stream": false,
+        "name": "uncomplicatedfpv:siglow"
+      }
+    ]
+  },
+  "fpv_signal_critical": {
+    "subtitle": "subtitles.uncomplicatedfpv.fpv_signal_critical",
+    "sounds": [
+      {
+        "attenuation_distance": 8,
+        "stream": false,
+        "name": "uncomplicatedfpv:sigcrt"
+      }
+    ]
+  },
+  "mavic_signal_critical": {
+    "subtitle": "subtitles.uncomplicatedfpv.mavic_signal_critical",
+    "sounds": [
+      {
+        "attenuation_distance": 8,
+        "stream": false,
+        "name": "uncomplicatedfpv:sigcrit_dji"
+      }
+    ]
+  },
   "reb_placement_01": {
     "sounds": [
       {

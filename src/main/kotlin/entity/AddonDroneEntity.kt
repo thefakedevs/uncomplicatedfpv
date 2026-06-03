@@ -426,6 +426,7 @@ abstract class AddonDroneEntity(
     @OnlyIn(Dist.CLIENT)
     private object ClientAudio {
         private val interiorSounds = WeakHashMap<AddonDroneEntity, InteriorSound>()
+        private val alertStates = WeakHashMap<AddonDroneEntity, AlertState>()
 
         init {
             MinecraftForge.EVENT_BUS.addListener(::onClientTick)
@@ -464,6 +465,9 @@ abstract class AddonDroneEntity(
                 interiorSounds[controlled] = sound
                 mc.soundManager.play(sound as SoundInstance)
             }
+            if (controlled != null) {
+                tickAlerts(mc, controlled)
+            }
 
             val iterator = interiorSounds.entries.iterator()
             while (iterator.hasNext()) {
@@ -474,6 +478,7 @@ abstract class AddonDroneEntity(
                     iterator.remove()
                 }
             }
+            alertStates.keys.removeIf { drone -> controlled == null || drone !== controlled || drone.isRemoved }
         }
 
         private fun getControlledDrone(mc: Minecraft): AddonDroneEntity? {
@@ -498,6 +503,68 @@ abstract class AddonDroneEntity(
             val tag = stack.tag ?: return false
             return tag.getBoolean("Linked") && tag.getBoolean("Using") && drone.stringUUID == tag.getString("LinkedDrone")
         }
+
+        private fun tickAlerts(mc: Minecraft, drone: AddonDroneEntity) {
+            if (drone !is FpvDroneEntity && drone !is MavicDroneWithDropEntity && drone !is MavicDroneNoDropEntity) {
+                return
+            }
+
+            val state = alertStates.getOrPut(drone) { AlertState() }
+            val signalPercent = DroneSignalRules.signalPercent(drone.getSignalQuality())
+            val signalLost = drone.isSignalLost()
+
+            if (signalLost) {
+                if (!state.wasSignalLost) {
+                    playAlert(mc, drone, ModSounds.FPV_SIGNAL_LOST.get(), 1.0f, 1.0f)
+                    state.signalCooldown = SIGNAL_LOST_REPEAT_TICKS
+                } else if (state.signalCooldown <= 0) {
+                    playAlert(mc, drone, ModSounds.FPV_SIGNAL_LOST.get(), 0.8f, 1.0f)
+                    state.signalCooldown = SIGNAL_LOST_REPEAT_TICKS
+                }
+            } else {
+                val signalSound = signalAlertSound(drone, signalPercent)
+                if (signalSound == null) {
+                    state.signalCooldown = 0
+                } else if (state.signalCooldown <= 0) {
+                    playAlert(mc, drone, signalSound, 0.9f, 1.0f)
+                    state.signalCooldown = signalRepeatTicks(drone, signalPercent)
+                }
+            }
+
+            if (state.signalCooldown > 0) {
+                state.signalCooldown -= 1
+            }
+            state.wasSignalLost = signalLost
+        }
+
+        private fun signalAlertSound(drone: AddonDroneEntity, signalPercent: Int): SoundEvent? =
+            when (drone) {
+                is FpvDroneEntity -> when {
+                    signalPercent <= SIGNAL_CRITICAL_PERCENT -> ModSounds.FPV_SIGNAL_CRITICAL.get()
+                    signalPercent <= SIGNAL_LOW_PERCENT -> ModSounds.FPV_SIGNAL_LOW.get()
+                    else -> null
+                }
+                is MavicDroneWithDropEntity, is MavicDroneNoDropEntity -> when {
+                    signalPercent <= MAVIC_SIGNAL_RED_PERCENT -> ModSounds.MAVIC_SIGNAL_CRITICAL.get()
+                    else -> null
+                }
+                else -> null
+            }
+
+        private fun signalRepeatTicks(drone: AddonDroneEntity, signalPercent: Int): Int =
+            when (drone) {
+                is MavicDroneWithDropEntity, is MavicDroneNoDropEntity -> MAVIC_SIGNAL_CRITICAL_REPEAT_TICKS
+                else -> if (signalPercent <= SIGNAL_CRITICAL_PERCENT) SIGNAL_CRITICAL_REPEAT_TICKS else SIGNAL_LOW_REPEAT_TICKS
+            }
+
+        private fun playAlert(mc: Minecraft, drone: AddonDroneEntity, sound: SoundEvent, volume: Float, pitch: Float) {
+            mc.soundManager.play(InteriorAlertSound(drone, sound, volume, pitch) as SoundInstance)
+        }
+
+        private data class AlertState(
+            var wasSignalLost: Boolean = false,
+            var signalCooldown: Int = 0,
+        )
 
         private class InteriorSound(private val drone: AddonDroneEntity) :
             AbstractTickableSoundInstance(ModSounds.FPV_DRONE_ENGINE_INT.get(), SoundSource.PLAYERS, drone.level().random) {
@@ -532,6 +599,44 @@ abstract class AddonDroneEntity(
 
             fun isTerminated(): Boolean = terminated
         }
+
+        private class InteriorAlertSound(
+            private val drone: AddonDroneEntity,
+            sound: SoundEvent,
+            alertVolume: Float,
+            alertPitch: Float,
+        ) : AbstractTickableSoundInstance(sound, SoundSource.PLAYERS, drone.level().random) {
+            private var age = 0
+            private var stopped = false
+
+            init {
+                looping = false
+                delay = 0
+                relative = true
+                volume = alertVolume
+                pitch = alertPitch
+            }
+
+            override fun tick() {
+                val listener = Minecraft.getInstance().player
+                age += 1
+                if (drone.isRemoved || !isControlling(listener, drone) || age > ALERT_MAX_TICKS) {
+                    stopped = true
+                    volume = 0.0f
+                }
+            }
+
+            override fun isStopped(): Boolean = stopped
+        }
+
+        private const val SIGNAL_LOW_PERCENT = 35
+        private const val SIGNAL_CRITICAL_PERCENT = 18
+        private const val MAVIC_SIGNAL_RED_PERCENT = 20
+        private const val SIGNAL_LOW_REPEAT_TICKS = 80
+        private const val SIGNAL_CRITICAL_REPEAT_TICKS = 45
+        private const val MAVIC_SIGNAL_CRITICAL_REPEAT_TICKS = 180
+        private const val SIGNAL_LOST_REPEAT_TICKS = 60
+        private const val ALERT_MAX_TICKS = 200
     }
 
     private data class ControlSession(

@@ -15,6 +15,14 @@ object ModSounds {
         SOUNDS.register("fpv_drone_engine") { SoundEvent.createFixedRangeEvent(UncomplicatedFpv.id("fpv_drone_engine"), 48.0f) }
     @JvmField val FPV_DRONE_ENGINE_INT: RegistryObject<SoundEvent> =
         SOUNDS.register("fpv_drone_engine_int") { SoundEvent.createFixedRangeEvent(UncomplicatedFpv.id("fpv_drone_engine_int"), 8.0f) }
+    @JvmField val FPV_SIGNAL_LOST: RegistryObject<SoundEvent> =
+        SOUNDS.register("fpv_signal_lost") { SoundEvent.createFixedRangeEvent(UncomplicatedFpv.id("fpv_signal_lost"), 8.0f) }
+    @JvmField val FPV_SIGNAL_LOW: RegistryObject<SoundEvent> =
+        SOUNDS.register("fpv_signal_low") { SoundEvent.createFixedRangeEvent(UncomplicatedFpv.id("fpv_signal_low"), 8.0f) }
+    @JvmField val FPV_SIGNAL_CRITICAL: RegistryObject<SoundEvent> =
+        SOUNDS.register("fpv_signal_critical") { SoundEvent.createFixedRangeEvent(UncomplicatedFpv.id("fpv_signal_critical"), 8.0f) }
+    @JvmField val MAVIC_SIGNAL_CRITICAL: RegistryObject<SoundEvent> =
+        SOUNDS.register("mavic_signal_critical") { SoundEvent.createFixedRangeEvent(UncomplicatedFpv.id("mavic_signal_critical"), 8.0f) }
     @JvmField val REB_PLACEMENT_01: RegistryObject<SoundEvent> =
         SOUNDS.register("reb_placement_01") { SoundEvent.createFixedRangeEvent(UncomplicatedFpv.id("reb_placement_01"), 16.0f) }
     @JvmField val REB_PLACEMENT_02: RegistryObject<SoundEvent> =
