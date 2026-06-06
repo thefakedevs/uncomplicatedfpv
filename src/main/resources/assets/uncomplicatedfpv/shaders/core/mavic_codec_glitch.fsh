@@ -18,10 +18,10 @@ float hash12(vec2 p) {
 
 vec2 blockOffset(vec2 blockId, float frame, float corruption) {
     float n = hash12(blockId + frame * 0.071);
-    float active = step(1.0 - corruption, n);
+    float blockActive = step(1.0 - corruption, n);
     float direction = step(0.5, hash12(blockId + 19.7)) * 2.0 - 1.0;
     float amount = (hash12(blockId + 51.3 + frame) * 2.0 + 0.35) * corruption;
-    return vec2(direction * amount * 0.045, (hash12(blockId + 5.1) - 0.5) * active * corruption * 0.012) * active;
+    return vec2(direction * amount * 0.045, (hash12(blockId + 5.1) - 0.5) * blockActive * corruption * 0.012) * blockActive;
 }
 
 void main() {
