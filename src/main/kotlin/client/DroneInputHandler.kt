@@ -47,11 +47,11 @@ object DroneInputHandler {
         val drone = EntityFindUtil.findDrone(player.level(), droneId) as? AddonDroneEntity ?: return
 
         if (isFireMouseButton(event.button) && drone is MavicDroneWithDropEntity) {
+            MavicTelemetryHudRenderer.showDropHint()
             if (!drone.hasDropAmmo()) {
                 playEmptyDropSound(mc)
                 return
             }
-            MavicTelemetryHudRenderer.showDropHint()
             return
         }
 
