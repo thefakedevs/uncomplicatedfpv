@@ -38,19 +38,24 @@ object DroneSignalModel {
                 diffractionOffsetBlocks = ServerConfig.SIGNAL_DIFFRACTION_OFFSET_BLOCKS?.get() ?: 8.0,
             ),
         )
+        val rebInterference = RebSignalInterference.evaluate(drone)
+        val totalLossDb = result.totalLossDb + rebInterference.lossDb
+        val quality = signalQuality(totalLossDb, result.maxLossDb)
 
         return DroneSignalSample(
-            quality = result.quality,
+            quality = quality,
             distanceBlocks = result.distanceBlocks,
-            effectiveDistanceBlocks = result.effectiveDistanceBlocks,
+            effectiveDistanceBlocks = distanceFromLossDb(totalLossDb),
             distanceLossDb = result.distanceLossDb,
-            obstructionLossDb = result.obstructionLossDb,
-            totalLossDb = result.totalLossDb,
+            obstructionLossDb = result.obstructionLossDb + rebInterference.lossDb,
+            totalLossDb = totalLossDb,
             maxLossDb = result.maxLossDb,
             directLossDb = result.directLossDb,
             diffractedLossDb = result.diffractedLossDb,
             raySegments = result.raySegments,
             visitedBlocks = result.visitedBlocks,
+            rebFactor = rebInterference.factor,
+            rebLossDb = rebInterference.lossDb,
         )
     }
 
@@ -59,6 +64,12 @@ object DroneSignalModel {
 
     fun distanceFromLossDb(lossDb: Double): Double =
         SignalPropagationEngine.distanceFromLossDb(lossDb)
+
+    private fun signalQuality(totalLossDb: Double, maxLossDb: Double): Double {
+        val linkBudgetDb = maxLossDb + (ServerConfig.SIGNAL_LINK_MARGIN_DB?.get() ?: 4.0)
+        val fadeRangeDb = (ServerConfig.SIGNAL_FADE_RANGE_DB?.get() ?: 20.0).coerceAtLeast(1.0)
+        return ((linkBudgetDb - totalLossDb) / fadeRangeDb).coerceIn(0.0, 1.0)
+    }
 
     private fun Vec3.toSignalPoint(): SignalPoint =
         SignalPoint(x, y, z)
@@ -145,6 +156,8 @@ data class DroneSignalSample(
     val diffractedLossDb: Double? = null,
     val raySegments: Int = 0,
     val visitedBlocks: Int = 0,
+    val rebFactor: Double = 0.0,
+    val rebLossDb: Double = 0.0,
 ) {
     companion object {
         val full = DroneSignalSample(
@@ -159,6 +172,8 @@ data class DroneSignalSample(
             diffractedLossDb = null,
             raySegments = 0,
             visitedBlocks = 0,
+            rebFactor = 0.0,
+            rebLossDb = 0.0,
         )
     }
 }

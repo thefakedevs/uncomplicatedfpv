@@ -28,6 +28,8 @@ object ServerConfig {
     @JvmField var MAVIC_SIGNAL_LOSS_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_RADIUS: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_MINI_RADIUS: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var REB_SIGNAL_LOSS_DB: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var REB_MINI_SIGNAL_LOSS_DB: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SHAHED136_MAX_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SHAHED136_EXPLOSION_DAMAGE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SHAHED136_EXPLOSION_RADIUS: ForgeConfigSpec.DoubleValue? = null
@@ -99,6 +101,10 @@ object ServerConfig {
         REB_RADIUS = builder.defineInRange("reb_radius", 100.0, 10.0, 500.0)
         builder.comment("Radius of mini REB (Radio Electronic Warfare) interference effect in blocks")
         REB_MINI_RADIUS = builder.defineInRange("reb_mini_radius", 50.0, 5.0, 100.0)
+        builder.comment("Maximum extra signal loss in dB applied by a large REB at point blank range")
+        REB_SIGNAL_LOSS_DB = builder.defineInRange("reb_signal_loss_db", 36.0, 0.0, 120.0)
+        builder.comment("Maximum extra signal loss in dB applied by a mini REB at point blank range")
+        REB_MINI_SIGNAL_LOSS_DB = builder.defineInRange("reb_mini_signal_loss_db", 24.0, 0.0, 120.0)
         builder.pop()
 
         builder.push("shahed136")
