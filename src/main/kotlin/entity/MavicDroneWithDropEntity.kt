@@ -73,15 +73,6 @@ class MavicDroneWithDropEntity(type: EntityType<out DroneEntity>, level: Level) 
         return entityData.get(ammoAccessor) > 0
     }
 
-    private fun currentAttachedItem(): ItemStack? =
-        try {
-            val field = DroneEntity::class.java.getDeclaredField("currentItem")
-            field.isAccessible = true
-            field.get(this) as? ItemStack
-        } catch (_: Exception) {
-            null
-        }
-
     private fun clampGrenadeAmmo(stack: ItemStack, player: Player?) {
         val ammoAccessor = getAmmoAccessor() ?: return
         val maxAmmoAccessor = getMaxAmmoAccessor() ?: return

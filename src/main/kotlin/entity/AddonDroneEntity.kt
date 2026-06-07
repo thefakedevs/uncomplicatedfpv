@@ -77,6 +77,16 @@ abstract class AddonDroneEntity(
 
     override fun shouldRenderAtSqrDistance(distance: Double): Boolean = true
 
+    override fun canCollideWith(entity: Entity): Boolean =
+        (entity !is Player || !entity.isSpectator) && super.canCollideWith(entity)
+
+    override fun push(entity: Entity) {
+        if (entity is Player && entity.isSpectator) {
+            return
+        }
+        super.push(entity)
+    }
+
     abstract fun getModelResource(): ResourceLocation
 
     abstract fun getTextureResource(): ResourceLocation
@@ -153,6 +163,7 @@ abstract class AddonDroneEntity(
         }
 
         ItemHandlerHelper.giveItemToPlayer(player, droneItem)
+        giveLoadedAttachmentToPlayer(player)
         try {
             player.inventory.items
                 .filter { it.item == SuperbItems.MONITOR.get() }
@@ -173,6 +184,29 @@ abstract class AddonDroneEntity(
             "uncomplicatedfpv:mavic_drone_no_drop" -> ItemStack(AddonItems.MAVIC_DRONE_NO_DROP.get())
             "uncomplicatedfpv:fpv_drone" -> ItemStack(AddonItems.FPV_DRONE.get())
             else -> ItemStack.EMPTY
+        }
+
+    private fun giveLoadedAttachmentToPlayer(player: Player) {
+        val stack = currentAttachedItem() ?: return
+        if (stack.isEmpty) {
+            return
+        }
+
+        val ammo = getAmmoAccessor()?.let { entityData.get(it) } ?: stack.count
+        if (ammo <= 0) {
+            return
+        }
+
+        ItemHandlerHelper.giveItemToPlayer(player, stack.copyWithCount(ammo))
+    }
+
+    protected fun currentAttachedItem(): ItemStack? =
+        try {
+            val field = DroneEntity::class.java.getDeclaredField("currentItem")
+            field.isAccessible = true
+            field.get(this) as? ItemStack
+        } catch (_: Exception) {
+            null
         }
 
     fun quickLoadAttachment(stack: ItemStack) {

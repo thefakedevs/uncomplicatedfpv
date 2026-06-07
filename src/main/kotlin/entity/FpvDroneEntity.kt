@@ -99,15 +99,6 @@ class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDro
         return entityData.get(ammoAccessor) > 0
     }
 
-    private fun currentAttachedItem(): ItemStack? =
-        try {
-            val field = DroneEntity::class.java.getDeclaredField("currentItem")
-            field.isAccessible = true
-            field.get(this) as? ItemStack
-        } catch (_: Exception) {
-            null
-        }
-
     companion object {
         private const val FAILSAFE_GRAVITY = 0.08
         private const val FAILSAFE_AIR_DRAG = 0.995
