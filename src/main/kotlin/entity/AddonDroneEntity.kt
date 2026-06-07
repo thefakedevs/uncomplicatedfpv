@@ -244,7 +244,9 @@ abstract class AddonDroneEntity(
 
         signalRecalcTicks = interval.coerceAtLeast(1) - 1
         val sample = DroneSignalModel.evaluate(level(), this, origin)
-        entityData.set(SIGNAL_QUALITY, sample.quality.toFloat())
+        val smoothing = ServerConfig.SIGNAL_QUALITY_SMOOTHING?.get()?.coerceIn(0.0, 1.0) ?: 1.0
+        val quality = DroneSignalRules.smoothSignalQuality(getSignalQuality(), sample.quality, smoothing, force)
+        entityData.set(SIGNAL_QUALITY, quality.toFloat())
     }
 
     fun beginRemoteControl(player: ServerPlayer): Boolean {

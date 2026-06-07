@@ -18,6 +18,7 @@ object ServerConfig {
     @JvmField var SIGNAL_OBSTRUCTION_LOSS_MULTIPLIER: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SIGNAL_LINK_MARGIN_DB: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SIGNAL_FADE_RANGE_DB: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var SIGNAL_QUALITY_SMOOTHING: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SIGNAL_FREQUENCY_MHZ: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SIGNAL_BASE_RAY_COUNT: ForgeConfigSpec.IntValue? = null
     @JvmField var SIGNAL_MAX_RAY_SEGMENTS: ForgeConfigSpec.IntValue? = null
@@ -28,6 +29,8 @@ object ServerConfig {
     @JvmField var MAVIC_SIGNAL_LOSS_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_RADIUS: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_MINI_RADIUS: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var REB_CUBE_SIZE: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var REB_MINI_CUBE_SIZE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_SIGNAL_LOSS_DB: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_MINI_SIGNAL_LOSS_DB: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SHAHED136_MAX_DISTANCE: ForgeConfigSpec.DoubleValue? = null
@@ -68,13 +71,15 @@ object ServerConfig {
         builder.comment("Enable straight-line signal attenuation from blocks between operator and drone")
         SIGNAL_OBSTRUCTIONS_ENABLED = builder.define("obstructions_enabled", true)
         builder.comment("How often controlled drones recalculate signal quality on the server, in ticks")
-        SIGNAL_RECALC_INTERVAL_TICKS = builder.defineInRange("recalc_interval_ticks", 10, 1, 100)
+        SIGNAL_RECALC_INTERVAL_TICKS = builder.defineInRange("recalc_interval_ticks", 1, 1, 100)
         builder.comment("Multiplier for block obstruction losses in dB")
         SIGNAL_OBSTRUCTION_LOSS_MULTIPLIER = builder.defineInRange("obstruction_loss_multiplier", 1.0, 0.0, 10.0)
         builder.comment("Extra dB reserve before total signal loss; helps short obstructions degrade signal instead of killing it instantly")
         SIGNAL_LINK_MARGIN_DB = builder.defineInRange("link_margin_db", 4.0, 0.0, 40.0)
         builder.comment("dB span used to map remaining link budget into signal quality")
         SIGNAL_FADE_RANGE_DB = builder.defineInRange("fade_range_db", 20.0, 1.0, 80.0)
+        builder.comment("How quickly displayed and server-side signal quality moves toward newly calculated values")
+        SIGNAL_QUALITY_SMOOTHING = builder.defineInRange("quality_smoothing", 1.0, 0.0, 1.0)
         builder.comment("Radio frequency used for Fresnel-zone sampling, in MHz")
         SIGNAL_FREQUENCY_MHZ = builder.defineInRange("frequency_mhz", 2400.0, 300.0, 6000.0)
         builder.comment("Minimum number of Fresnel rays per signal calculation")
@@ -97,14 +102,18 @@ object ServerConfig {
         builder.pop()
 
         builder.push("reb")
-        builder.comment("Radius of large REB (Radio Electronic Warfare) interference effect in blocks")
+        builder.comment("Legacy large REB radius value kept for old configs; signal uses reb_cube_size")
         REB_RADIUS = builder.defineInRange("reb_radius", 100.0, 10.0, 500.0)
-        builder.comment("Radius of mini REB (Radio Electronic Warfare) interference effect in blocks")
+        builder.comment("Legacy mini REB radius value kept for old configs; signal uses reb_mini_cube_size")
         REB_MINI_RADIUS = builder.defineInRange("reb_mini_radius", 50.0, 5.0, 100.0)
+        builder.comment("Full side length in blocks of the large REB full-block cubic interference zone")
+        REB_CUBE_SIZE = builder.defineInRange("reb_cube_size", 50.0, 1.0, 500.0)
+        builder.comment("Full side length in blocks of the mini REB full-block cubic interference zone")
+        REB_MINI_CUBE_SIZE = builder.defineInRange("reb_mini_cube_size", 20.0, 1.0, 100.0)
         builder.comment("Maximum extra signal loss in dB applied by a large REB at point blank range")
-        REB_SIGNAL_LOSS_DB = builder.defineInRange("reb_signal_loss_db", 36.0, 0.0, 120.0)
+        REB_SIGNAL_LOSS_DB = builder.defineInRange("reb_signal_loss_db", 25.0, 0.0, 120.0)
         builder.comment("Maximum extra signal loss in dB applied by a mini REB at point blank range")
-        REB_MINI_SIGNAL_LOSS_DB = builder.defineInRange("reb_mini_signal_loss_db", 24.0, 0.0, 120.0)
+        REB_MINI_SIGNAL_LOSS_DB = builder.defineInRange("reb_mini_signal_loss_db", 25.0, 0.0, 120.0)
         builder.pop()
 
         builder.push("shahed136")
