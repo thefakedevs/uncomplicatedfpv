@@ -16,9 +16,21 @@ class MavicDroneNoDropEntity(type: EntityType<out DroneEntity>, level: Level) : 
     override fun baseTick() {
         val hadFire = fire
         fire = false
+        if (!level().isClientSide && isSignalLost()) {
+            prepareSignalLostFallTick()
+        }
         super.baseTick()
         if (hadFire) {
             fire = false
         }
+        if (!level().isClientSide && isSignalLost()) {
+            applySignalLostFall(MAVIC_FAILSAFE_GRAVITY, MAVIC_FAILSAFE_AIR_DRAG, MAVIC_MAX_FAILSAFE_FALL_SPEED)
+        }
+    }
+
+    companion object {
+        private const val MAVIC_FAILSAFE_GRAVITY = 0.055
+        private const val MAVIC_FAILSAFE_AIR_DRAG = 0.985
+        private const val MAVIC_MAX_FAILSAFE_FALL_SPEED = 1.25
     }
 }

@@ -48,6 +48,7 @@ import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.WeakHashMap
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.sqrt
 import com.atsuishio.superbwarfare.init.ModItems as SuperbItems
 
@@ -304,6 +305,7 @@ abstract class AddonDroneEntity(
         if (controlSession == null) {
             return
         }
+        val wasSignalLost = isSignalLost()
         val controllerId = entityData.get(DroneEntity.CONTROLLER)
         if (!controllerId.isNullOrEmpty() && controllerId != "undefined" && controllerId != player.stringUUID) {
             return
@@ -311,8 +313,10 @@ abstract class AddonDroneEntity(
         controlSession = null
         operatorPosition = null
         updateOperatorPosition()
-        entityData.set(SIGNAL_LOST, false)
-        updateSignalQuality(force = true)
+        if (!wasSignalLost) {
+            entityData.set(SIGNAL_LOST, false)
+            updateSignalQuality(force = true)
+        }
     }
 
     fun handleSignalLoss(source: ServerPlayer?) {
@@ -323,7 +327,8 @@ abstract class AddonDroneEntity(
 
         val previousControllerId = entityData.get(DroneEntity.CONTROLLER)
         resetControlInputs()
-        entityData.set(SIGNAL_LOST, false)
+        entityData.set(SIGNAL_LOST, true)
+        entityData.set(SIGNAL_QUALITY, 0.0f)
         entityData.set(DroneEntity.LINKED, false)
         entityData.set(DroneEntity.CONTROLLER, "none")
 
@@ -401,6 +406,24 @@ abstract class AddonDroneEntity(
     protected open fun tickSignalLostState(controller: ServerPlayer?) = Unit
 
     protected open fun exitSignalLostState(controller: ServerPlayer?) = Unit
+
+    protected fun prepareSignalLostFallTick() {
+        resetControlInputs()
+        entityData.set(DroneEntity.POWER, 0.0f)
+        isNoGravity = false
+    }
+
+    protected fun applySignalLostFall(gravity: Double, airDrag: Double, maxFallSpeed: Double) {
+        isNoGravity = false
+        if (onGround()) {
+            setDeltaMovement(0.0, 0.0, 0.0)
+            return
+        }
+
+        val motion = deltaMovement
+        val vertical = max(motion.y - gravity, -maxFallSpeed)
+        setDeltaMovement(motion.x * airDrag, vertical, motion.z * airDrag)
+    }
 
     override fun remove(reason: RemovalReason) {
         val serverLevel = level() as? ServerLevel

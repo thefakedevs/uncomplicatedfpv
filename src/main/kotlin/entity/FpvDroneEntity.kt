@@ -7,7 +7,6 @@ import net.minecraft.world.entity.EntityType
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
 import ru.lavafrai.uncomplicatedfpv.UncomplicatedFpv
-import kotlin.math.max
 
 class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDroneEntity(type, level) {
     private var failsafeTicks = 0
@@ -42,6 +41,7 @@ class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDro
 
     override fun enterSignalLostState(controller: ServerPlayer?): Boolean {
         failsafeTicks = 0
+        handleSignalLoss(controller)
         prepareFailsafeTick()
         return false
     }
@@ -55,16 +55,11 @@ class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDro
     }
 
     private fun prepareFailsafeTick() {
-        resetControlInputs()
-        entityData.set(DroneEntity.POWER, 0.0f)
-        isNoGravity = false
+        prepareSignalLostFallTick()
     }
 
     private fun applyFailsafeFall() {
-        isNoGravity = false
-        val motion = deltaMovement
-        val vertical = max(motion.y - FAILSAFE_GRAVITY, -MAX_FAILSAFE_FALL_SPEED)
-        setDeltaMovement(motion.x * FAILSAFE_AIR_DRAG, vertical, motion.z * FAILSAFE_AIR_DRAG)
+        applySignalLostFall(FAILSAFE_GRAVITY, FAILSAFE_AIR_DRAG, MAX_FAILSAFE_FALL_SPEED)
     }
 
     private fun shouldCrashFromFailsafe(): Boolean =

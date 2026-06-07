@@ -53,11 +53,17 @@ class MavicDroneWithDropEntity(type: EntityType<out DroneEntity>, level: Level) 
         if (!level().isClientSide && fire && !canDropNow()) {
             fire = false
         }
+        if (!level().isClientSide && isSignalLost()) {
+            prepareSignalLostFallTick()
+        }
         super.baseTick()
         if (!level().isClientSide) {
             val currentItem = currentAttachedItem()
             if (currentItem != null && !currentItem.isEmpty && getItemId(currentItem) == "superbwarfare:rgo_grenade") {
                 clampGrenadeAmmo(currentItem, null)
+            }
+            if (isSignalLost()) {
+                applySignalLostFall(MAVIC_FAILSAFE_GRAVITY, MAVIC_FAILSAFE_AIR_DRAG, MAVIC_MAX_FAILSAFE_FALL_SPEED)
             }
         }
     }
@@ -94,6 +100,9 @@ class MavicDroneWithDropEntity(type: EntityType<out DroneEntity>, level: Level) 
 
     companion object {
         private const val MAX_GRENADES = 2
+        private const val MAVIC_FAILSAFE_GRAVITY = 0.055
+        private const val MAVIC_FAILSAFE_AIR_DRAG = 0.985
+        private const val MAVIC_MAX_FAILSAFE_FALL_SPEED = 1.25
         private val ALLOWED_ATTACHMENTS = setOf(
             "superbwarfare:medical_kit",
             "superbwarfare:rgo_grenade",
