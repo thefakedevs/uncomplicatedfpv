@@ -13,8 +13,8 @@ data class RebInterferenceSample(
 )
 
 object RebSignalInterference {
-    private const val FALLOFF_WIDTH_RATIO = 0.4
-    private const val MAX_FALLOFF_WIDTH_BLOCKS = 10.0
+    private const val FALLOFF_WIDTH_RATIO = 0.8
+    private const val MAX_FALLOFF_WIDTH_BLOCKS = 20.0
 
     fun evaluate(entity: Entity): RebInterferenceSample {
         val largeRadius = largeHalfSize()
