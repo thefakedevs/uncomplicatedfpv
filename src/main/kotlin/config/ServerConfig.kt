@@ -113,7 +113,7 @@ object ServerConfig {
         builder.comment("Full side length in blocks of the mini REB full-block cubic interference zone")
         REB_MINI_CUBE_SIZE = builder.defineInRange("reb_mini_cube_size", 20.0, 1.0, 100.0)
         builder.comment("Full side length in blocks of the Warborn REB backpack full-block cubic interference zone")
-        REB_BACKPACK_CUBE_SIZE = builder.defineInRange("reb_backpack_cube_size", 15.0, 1.0, 100.0)
+        REB_BACKPACK_CUBE_SIZE = builder.defineInRange("reb_backpack_cube_size", 7.0, 1.0, 100.0)
         builder.comment("Maximum extra signal loss in dB applied by a large REB at point blank range")
         REB_SIGNAL_LOSS_DB = builder.defineInRange("reb_signal_loss_db", 25.0, 0.0, 120.0)
         builder.comment("Maximum extra signal loss in dB applied by a mini REB at point blank range")
