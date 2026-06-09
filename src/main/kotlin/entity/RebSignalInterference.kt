@@ -109,7 +109,7 @@ object RebSignalInterference {
         cubeDistance(entity.x, entity.y, entity.z, candidate.x, candidate.y, candidate.z)
 
     private fun activeWarbornBackpackPlayersNear(entity: Entity, backpackRadius: Double): List<Player> {
-        if (backpackRadius <= 0.0 || !ModList.get().isLoaded(WARBORN_RENEWED_MOD_ID) || !ModList.get().isLoaded(CURIOS_MOD_ID)) {
+        if (backpackRadius <= 0.0 || !isWarbornBackpackSupportLoaded()) {
             return emptyList()
         }
 
@@ -122,8 +122,12 @@ object RebSignalInterference {
         }
     }
 
-    private fun hasActiveWarbornRebBackpack(player: Player): Boolean =
-        CuriosApi.getCuriosInventory(player)
+    fun hasActiveWarbornRebBackpack(player: Player): Boolean {
+        if (!isWarbornBackpackSupportLoaded()) {
+            return false
+        }
+
+        return CuriosApi.getCuriosInventory(player)
             .map { handler ->
                 val stacksHandler = handler.getStacksHandler(CURIOS_BACK_SLOT)
                 if (stacksHandler.isEmpty) {
@@ -140,6 +144,10 @@ object RebSignalInterference {
                 false
             }
             .orElse(false)
+    }
+
+    private fun isWarbornBackpackSupportLoaded(): Boolean =
+        ModList.get().isLoaded(WARBORN_RENEWED_MOD_ID) && ModList.get().isLoaded(CURIOS_MOD_ID)
 
     private fun isActiveWarbornRebBackpack(item: net.minecraft.world.item.Item, tag: net.minecraft.nbt.CompoundTag?): Boolean {
         val id = ForgeRegistries.ITEMS.getKey(item) ?: return false

@@ -12,6 +12,7 @@ import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.player.Player
 import net.minecraftforge.client.event.RegisterClientCommandsEvent
 import net.minecraftforge.client.event.RenderLevelStageEvent
 import ru.lavafrai.uncomplicatedfpv.entity.RebEntity
@@ -86,6 +87,9 @@ object RebSignalVisualization {
                 }
                 is RebMiniEntity -> if (!entity.isRemoved && entity.isEnabled()) {
                     drawRebVolume(pose, buffer, entity, RebSignalInterference.miniHalfSize())
+                }
+                is Player -> if (!entity.isRemoved && RebSignalInterference.hasActiveWarbornRebBackpack(entity)) {
+                    drawRebVolume(pose, buffer, entity, RebSignalInterference.backpackHalfSize())
                 }
             }
         }
