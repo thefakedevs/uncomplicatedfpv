@@ -31,8 +31,10 @@ object ServerConfig {
     @JvmField var REB_MINI_RADIUS: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_CUBE_SIZE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_MINI_CUBE_SIZE: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var REB_BACKPACK_CUBE_SIZE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_SIGNAL_LOSS_DB: ForgeConfigSpec.DoubleValue? = null
     @JvmField var REB_MINI_SIGNAL_LOSS_DB: ForgeConfigSpec.DoubleValue? = null
+    @JvmField var REB_BACKPACK_SIGNAL_LOSS_DB: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SHAHED136_MAX_DISTANCE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SHAHED136_EXPLOSION_DAMAGE: ForgeConfigSpec.DoubleValue? = null
     @JvmField var SHAHED136_EXPLOSION_RADIUS: ForgeConfigSpec.DoubleValue? = null
@@ -110,10 +112,14 @@ object ServerConfig {
         REB_CUBE_SIZE = builder.defineInRange("reb_cube_size", 50.0, 1.0, 500.0)
         builder.comment("Full side length in blocks of the mini REB full-block cubic interference zone")
         REB_MINI_CUBE_SIZE = builder.defineInRange("reb_mini_cube_size", 20.0, 1.0, 100.0)
+        builder.comment("Full side length in blocks of the Warborn REB backpack full-block cubic interference zone")
+        REB_BACKPACK_CUBE_SIZE = builder.defineInRange("reb_backpack_cube_size", 15.0, 1.0, 100.0)
         builder.comment("Maximum extra signal loss in dB applied by a large REB at point blank range")
         REB_SIGNAL_LOSS_DB = builder.defineInRange("reb_signal_loss_db", 25.0, 0.0, 120.0)
         builder.comment("Maximum extra signal loss in dB applied by a mini REB at point blank range")
         REB_MINI_SIGNAL_LOSS_DB = builder.defineInRange("reb_mini_signal_loss_db", 25.0, 0.0, 120.0)
+        builder.comment("Maximum extra signal loss in dB applied by an active Warborn REB backpack inside its full-block cube")
+        REB_BACKPACK_SIGNAL_LOSS_DB = builder.defineInRange("reb_backpack_signal_loss_db", 25.0, 0.0, 120.0)
         builder.pop()
 
         builder.push("shahed136")

@@ -9,6 +9,7 @@ class RebSignalInterferenceTest {
     fun defaultCubeHalfSizesComeFromSideLengths() {
         assertEquals(25.0, RebSignalInterference.largeHalfSize(), 1.0e-9)
         assertEquals(10.0, RebSignalInterference.miniHalfSize(), 1.0e-9)
+        assertEquals(7.5, RebSignalInterference.backpackHalfSize(), 1.0e-9)
     }
 
     @Test
@@ -52,6 +53,21 @@ class RebSignalInterferenceTest {
 
         assertEquals(10.0, cornerDistance, 1.0e-9)
         assertEquals(1.0, RebSignalInterference.factorAtDistance(cornerDistance, 10.0), 1.0e-9)
+    }
+
+    @Test
+    fun rebBackpackFullyBlocksFifteenBlockCube() {
+        val cornerDistance = RebSignalInterference.cubeDistance(
+            7.5,
+            7.5,
+            7.5,
+            0.0,
+            0.0,
+            0.0,
+        )
+
+        assertEquals(7.5, cornerDistance, 1.0e-9)
+        assertEquals(1.0, RebSignalInterference.factorAtDistance(cornerDistance, 7.5), 1.0e-9)
     }
 
     @Test
