@@ -51,10 +51,12 @@ repositories {
 dependencies {
     "minecraft"("net.minecraftforge:forge:${project.property("minecraft_version")}-${project.property("forge_version")}")
     implementation("thedarkcolour:kotlinforforge:4.11.0")
-//    implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-765a3e426"))
-    implementation(fg.deobf("curse.maven:superb-warfare-1218165:7292685"))
+    implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-765a3e426"))
+//    implementation(fg.deobf("curse.maven:superb-warfare-1218165:7292685"))
     implementation(fg.deobf("curse.maven:curios-309927:4812541"))
     implementation(fg.deobf("software.bernie.geckolib:geckolib-forge-${minecraft_version}:${project.property("geckolib_version")}"))
+    testImplementation(kotlin("test"))
+    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
 }
 
 minecraft {
@@ -119,5 +121,13 @@ tasks.withType<Jar> {
             "Implementation-Vendor" to project.property("mod_authors"),
             "Implementation-Timestamp" to SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ").format(Date()),
         ))
+    }
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
+    testLogging {
+        events("passed", "skipped", "failed")
+        showStandardStreams = true
     }
 }

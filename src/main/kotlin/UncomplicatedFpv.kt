@@ -13,6 +13,7 @@ import net.minecraftforge.client.event.InputEvent
 import ru.lavafrai.uncomplicatedfpv.client.ClientSetup
 import ru.lavafrai.uncomplicatedfpv.client.DroneInputHandler
 import ru.lavafrai.uncomplicatedfpv.client.overlay.DroneHudVisibility
+import ru.lavafrai.uncomplicatedfpv.client.overlay.RebSignalVisualization
 import ru.lavafrai.uncomplicatedfpv.client.sound.AddonDroneExteriorSoundHandler
 import ru.lavafrai.uncomplicatedfpv.client.sound.ShahedSoundHandler
 import ru.lavafrai.uncomplicatedfpv.network.ModNetworking
@@ -61,6 +62,8 @@ class UncomplicatedFpv {
                 MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onRenderGuiOverlayPre)
                 MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onRenderHand)
                 MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onClientTick)
+                MinecraftForge.EVENT_BUS.addListener(RebSignalVisualization::registerCommands)
+                MinecraftForge.EVENT_BUS.addListener(RebSignalVisualization::onRenderLevelStage)
                 MinecraftForge.EVENT_BUS.addListener(AddonDroneExteriorSoundHandler::onClientTick)
                 MinecraftForge.EVENT_BUS.addListener(ShahedSoundHandler::onClientTick)
                 MinecraftForge.EVENT_BUS.addListener(

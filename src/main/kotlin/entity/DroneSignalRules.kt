@@ -32,10 +32,21 @@ object DroneSignalRules {
     fun signalLossRatio(quality: Double): Double =
         (1.0 - quality).coerceIn(0.0, 1.0)
 
+    fun smoothSignalQuality(current: Double, target: Double, smoothing: Double, force: Boolean): Double {
+        val clampedTarget = target.coerceIn(0.0, 1.0)
+        val clampedSmoothing = smoothing.coerceIn(0.0, 1.0)
+        if (force || clampedTarget <= SIGNAL_LOST_QUALITY_THRESHOLD || clampedSmoothing >= 1.0) {
+            return clampedTarget
+        }
+        return current.coerceIn(0.0, 1.0) + (clampedTarget - current.coerceIn(0.0, 1.0)) * clampedSmoothing
+    }
+
     fun isPastMaxDistance(drone: AddonDroneEntity, origin: Vec3?): Boolean {
         if (origin == null) {
             return false
         }
         return drone.getSignalQuality() <= 0.0
     }
+
+    private const val SIGNAL_LOST_QUALITY_THRESHOLD = 0.0001
 }
