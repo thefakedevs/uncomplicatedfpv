@@ -22,11 +22,14 @@ class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDro
             fire = false
         }
 
-        if (!level().isClientSide && isSignalLost()) {
+        if (!level().isClientSide && isSignalLost() && !fire) {
             prepareFailsafeTick()
         }
 
         super.baseTick()
+        if (isRemoved) {
+            return
+        }
 
         if (!level().isClientSide && isSignalLost()) {
             failsafeTicks += 1
@@ -67,29 +70,34 @@ class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDro
 
     private fun crashFromFailsafe() {
         val hasPayload = hasExplosivePayload()
-        handleSignalLoss(null)
         if (hasPayload) {
-            createCustomExplosion().radius(4.5f).damage(14.0f).explode()
+            destroy()
         } else {
+            handleSignalLoss(null)
             createCustomExplosion().radius(1.25f).damage(3.0f).explode()
+            discard()
         }
-        discard()
     }
 
     private fun hasExplosivePayload(): Boolean {
         val currentItem = currentAttachedItem()
-        if (currentItem != null && !currentItem.isEmpty && getItemId(currentItem) in ALLOWED_ATTACHMENTS) {
+        if (currentItem != null && !currentItem.isEmpty && getItemId(currentItem) in ALLOWED_ATTACHMENTS && hasAmmoLoaded()) {
             return true
         }
         val display = getDisplayEntityAccessor()?.let { entityData.get(it) }.orEmpty()
-        return display in ALLOWED_ATTACHMENTS || ALLOWED_ATTACHMENTS.any { display.contains(it.substringAfter(':')) }
+        return hasAmmoLoaded() && (display in ALLOWED_ATTACHMENTS || ALLOWED_ATTACHMENTS.any { display.contains(it.substringAfter(':')) })
     }
 
     private fun canDetonateNow(): Boolean {
         val currentItem = currentAttachedItem()
-        if (currentItem == null || currentItem.isEmpty || getItemId(currentItem) !in ALLOWED_ATTACHMENTS) {
-            return false
+        if (currentItem != null && !currentItem.isEmpty && getItemId(currentItem) in ALLOWED_ATTACHMENTS) {
+            return hasAmmoLoaded()
         }
+        val display = getDisplayEntityAccessor()?.let { entityData.get(it) }.orEmpty()
+        return hasAmmoLoaded() && (display in ALLOWED_ATTACHMENTS || ALLOWED_ATTACHMENTS.any { display.contains(it.substringAfter(':')) })
+    }
+
+    private fun hasAmmoLoaded(): Boolean {
         val ammoAccessor = getAmmoAccessor() ?: return false
         return entityData.get(ammoAccessor) > 0
     }
