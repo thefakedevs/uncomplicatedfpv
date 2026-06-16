@@ -79,14 +79,27 @@ abstract class AddonDroneEntity(
     override fun shouldRenderAtSqrDistance(distance: Double): Boolean = true
 
     override fun canCollideWith(entity: Entity): Boolean =
-        (entity !is Player || !entity.isSpectator) && super.canCollideWith(entity)
+        !isSpectatorPlayer(entity) && super.canCollideWith(entity)
 
     override fun push(entity: Entity) {
-        if (entity is Player && entity.isSpectator) {
+        if (isSpectatorPlayer(entity)) {
             return
         }
         super.push(entity)
     }
+
+    override fun canAddPassenger(passenger: Entity): Boolean =
+        !isSpectatorPlayer(passenger) && super.canAddPassenger(passenger)
+
+    override fun hitEntityCrash(player: Player?, target: Entity) {
+        if (isSpectatorPlayer(target)) {
+            return
+        }
+        super.hitEntityCrash(player, target)
+    }
+
+    private fun isSpectatorPlayer(entity: Entity): Boolean =
+        entity is Player && entity.isSpectator
 
     abstract fun getModelResource(): ResourceLocation
 
