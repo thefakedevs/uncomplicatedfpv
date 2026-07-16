@@ -127,7 +127,10 @@ abstract class AddonDroneEntity(
             if (transferred > 0) {
                 if (!level().isClientSide) {
                     SbwVehicleCompat.setEnergy(this, SbwVehicleCompat.getEnergy(this) + transferred)
-                    player.displayClientMessage(Component.literal("+$transferred FE"), true)
+                    player.displayClientMessage(
+                        Component.translatable("message.uncomplicatedfpv.drone.energy_received", transferred),
+                        true,
+                    )
                 }
                 return InteractionResult.sidedSuccess(level().isClientSide)
             }
@@ -223,7 +226,7 @@ abstract class AddonDroneEntity(
         if (stack.isEmpty) {
             return
         }
-        val fakePlayer = FakePlayerFactory.get(serverLevel, WRB_FAKE_PROFILE)
+        val fakePlayer = FakePlayerFactory.get(serverLevel, DRONE_LOADER_FAKE_PROFILE)
         val previous = fakePlayer.mainHandItem
         fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, stack.copy())
         interact(fakePlayer, InteractionHand.MAIN_HAND)
@@ -710,9 +713,9 @@ abstract class AddonDroneEntity(
     )
 
     companion object {
-        private val WRB_FAKE_PROFILE = GameProfile(
-            UUID.nameUUIDFromBytes("WRBDrones-DroneLoader".toByteArray(StandardCharsets.UTF_8)),
-            "[WRB_Drone]",
+        private val DRONE_LOADER_FAKE_PROFILE = GameProfile(
+            UUID.nameUUIDFromBytes("UncomplicatedFPV-DroneLoader".toByteArray(StandardCharsets.UTF_8)),
+            "[UFPV_Drone]",
         )
         private val OPERATOR_POS_X: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(AddonDroneEntity::class.java, EntityDataSerializers.FLOAT)

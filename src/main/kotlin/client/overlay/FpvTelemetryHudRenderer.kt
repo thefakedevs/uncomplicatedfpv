@@ -5,6 +5,7 @@ import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.HitResult
@@ -23,10 +24,6 @@ object FpvTelemetryHudRenderer {
     private const val DIM_COLOR = 0xFF9BFF8F.toInt()
     private const val PANEL_COLOR = 0x76000000
     private const val WARNING_COLOR = 0xFFFF3D3D.toInt()
-    private const val STATIC_BATTERY = "15.6V"
-    private const val STATIC_CAPACITY = "0.04Ah"
-    private const val STATIC_CURRENT = "4.6A"
-    private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
 
     fun render(
         graphics: GuiGraphics,
@@ -78,18 +75,21 @@ object FpvTelemetryHudRenderer {
         val azimuth = azimuthDegrees(drone.getYaw(partialTick))
         val signal = signalPercent(context)
         val leftLines = listOf(
-            "DIST ${context.distanceFromOperator.roundToInt()}m",
-            "SPD  ${speedKmh}km/h",
+            text("hud.uncomplicatedfpv.fpv.distance", context.distanceFromOperator.roundToInt()),
+            text("hud.uncomplicatedfpv.fpv.speed", speedKmh),
         )
         val centerLines = listOf(
-            "ALT  ${radioAltitude}m",
-            "HDG  ${azimuth.toString().padStart(3, '0')}",
-            "TIME ${LocalTime.now().format(TIME_FORMATTER)}",
+            text("hud.uncomplicatedfpv.fpv.altitude", radioAltitude),
+            text("hud.uncomplicatedfpv.fpv.heading", azimuth.toString().padStart(3, '0')),
+            text(
+                "hud.uncomplicatedfpv.fpv.time",
+                LocalTime.now().format(DateTimeFormatter.ofPattern(text("hud.uncomplicatedfpv.fpv.time_format"))),
+            ),
         )
         val rightLines = listOf(
-            "BAT  $STATIC_BATTERY",
-            "USED $STATIC_CAPACITY",
-            "AMP  $STATIC_CURRENT",
+            text("hud.uncomplicatedfpv.fpv.battery"),
+            text("hud.uncomplicatedfpv.fpv.capacity_used"),
+            text("hud.uncomplicatedfpv.fpv.current"),
             signalBars(signal),
         )
         val leftBlockX = (centerX - 245).coerceAtLeast(safeArea.left)
@@ -167,10 +167,11 @@ object FpvTelemetryHudRenderer {
 
         drawDottedVertical(graphics, leftX, topY, bottomY)
         drawDottedVertical(graphics, rightX, topY, bottomY)
-        graphics.drawString(font, "${pitch}>", leftX - 36, centerY - 4, HUD_COLOR, false)
-        graphics.drawString(font, "<${roll}", rightX + 6, centerY - 4, HUD_COLOR, false)
-        graphics.drawString(font, "-", leftX + 44, centerY - 7, HUD_COLOR, false)
-        graphics.drawString(font, "-", rightX - 46, centerY - 7, HUD_COLOR, false)
+        graphics.drawString(font, text("hud.uncomplicatedfpv.fpv.pitch", pitch), leftX - 36, centerY - 4, HUD_COLOR, false)
+        graphics.drawString(font, text("hud.uncomplicatedfpv.fpv.roll", roll), rightX + 6, centerY - 4, HUD_COLOR, false)
+        val scaleMarker = text("hud.uncomplicatedfpv.fpv.scale_marker")
+        graphics.drawString(font, scaleMarker, leftX + 44, centerY - 7, HUD_COLOR, false)
+        graphics.drawString(font, scaleMarker, rightX - 46, centerY - 7, HUD_COLOR, false)
     }
 
     private fun drawBottomTelemetry(
@@ -179,12 +180,12 @@ object FpvTelemetryHudRenderer {
         safeArea: SafeArea,
         drone: AddonDroneEntity,
     ) {
-        val text = String.format(Locale.US, "%s   %s", signedCoordinate(drone.x), signedCoordinate(drone.z))
+        val text = text("hud.uncomplicatedfpv.fpv.coordinates", signedCoordinate(drone.x), signedCoordinate(drone.z))
         drawTextBlock(graphics, font, listOf(text), safeArea.centerX - font.width(text) / 2, safeArea.bottom - 14)
     }
 
     private fun drawSignalLost(graphics: GuiGraphics, font: Font, screenWidth: Int, screenHeight: Int) {
-        val text = "SIGNAL LOST"
+        val text = text("hud.uncomplicatedfpv.fpv.signal_lost")
         val scale = 2.4f
         val pose = graphics.pose()
         pose.pushPose()
@@ -242,14 +243,13 @@ object FpvTelemetryHudRenderer {
 
     private fun signalBars(signal: Int): String {
         val filled = Mth.clamp(signal / 14, 0, 7)
-        val builder = StringBuilder("RSSI ")
+        val builder = StringBuilder()
+        val filledBar = text("hud.uncomplicatedfpv.fpv.signal_bar_filled")
+        val emptyBar = text("hud.uncomplicatedfpv.fpv.signal_bar_empty")
         for (i in 0 until 7) {
-            builder.append(if (i < filled) '|' else '.')
+            builder.append(if (i < filled) filledBar else emptyBar)
         }
-        builder.append(' ')
-        builder.append(signal)
-        builder.append('%')
-        return builder.toString()
+        return text("hud.uncomplicatedfpv.fpv.signal", builder.toString(), signal)
     }
 
     private fun signalColor(signal: Int): Int =
@@ -263,9 +263,16 @@ object FpvTelemetryHudRenderer {
         Mth.positiveModulo((yaw + 180.0f).roundToInt(), 360)
 
     private fun signedCoordinate(value: Double): String {
-        val prefix = if (value >= 0.0) "P" else "N"
-        return prefix + String.format(Locale.US, "%.4f", kotlin.math.abs(value))
+        val key = if (value >= 0.0) {
+            "hud.uncomplicatedfpv.fpv.coordinate.positive"
+        } else {
+            "hud.uncomplicatedfpv.fpv.coordinate.negative"
+        }
+        return text(key, String.format(Locale.US, "%.4f", kotlin.math.abs(value)))
     }
+
+    private fun text(key: String, vararg args: Any): String =
+        Component.translatable(key, *args).string
 
     private fun safeArea(screenWidth: Int, screenHeight: Int): SafeArea {
         val scale = maxOf(

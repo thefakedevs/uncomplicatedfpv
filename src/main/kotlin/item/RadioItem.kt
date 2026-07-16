@@ -104,35 +104,57 @@ class RadioItem(properties: Properties) : Item(properties) {
         if (tag != null && tag.getBoolean(TAG_LINKED)) {
             val launched = tag.getBoolean(TAG_DRONE_LAUNCHED)
             tooltip += if (launched) {
-                Component.literal("§a● ЗАПУЩЕН").withStyle(ChatFormatting.GREEN)
+                Component.translatable("item.uncomplicatedfpv.radio.tooltip.status.launched").withStyle(ChatFormatting.GREEN)
             } else {
-                Component.literal("§e● ОЖИДАНИЕ").withStyle(ChatFormatting.YELLOW)
+                Component.translatable("item.uncomplicatedfpv.radio.tooltip.status.waiting").withStyle(ChatFormatting.YELLOW)
             }
 
             val droneX = tag.getFloat(TAG_DRONE_X)
             val droneY = tag.getFloat(TAG_DRONE_Y)
             val droneZ = tag.getFloat(TAG_DRONE_Z)
-            tooltip += Component.literal("§7Дрон: §f${droneX.toInt()} ${droneY.toInt()} ${droneZ.toInt()}")
+            tooltip += Component.translatable(
+                "item.uncomplicatedfpv.radio.tooltip.drone",
+                Component.translatable(
+                    "text.uncomplicatedfpv.coordinates",
+                    droneX.toInt(),
+                    droneY.toInt(),
+                    droneZ.toInt(),
+                ).withStyle(ChatFormatting.WHITE),
+            ).withStyle(ChatFormatting.GRAY)
 
             val targetX = tag.getFloat(TAG_TARGET_X)
             val targetY = tag.getFloat(TAG_TARGET_Y)
             val targetZ = tag.getFloat(TAG_TARGET_Z)
-            tooltip += Component.literal("§7Цель: §c${targetX.toInt()} ${targetY.toInt()} ${targetZ.toInt()}")
+            tooltip += Component.translatable(
+                "item.uncomplicatedfpv.radio.tooltip.target_position",
+                Component.translatable(
+                    "text.uncomplicatedfpv.coordinates",
+                    targetX.toInt(),
+                    targetY.toInt(),
+                    targetZ.toInt(),
+                ).withStyle(ChatFormatting.RED),
+            ).withStyle(ChatFormatting.GRAY)
 
             if (launched) {
                 val dx = targetX - droneX
                 val dy = targetY - droneY
                 val dz = targetZ - droneZ
-                tooltip += Component.literal("§7До цели: §b${sqrt((dx * dx + dy * dy + dz * dz).toDouble()).toInt()} м")
+                tooltip += Component.translatable(
+                    "item.uncomplicatedfpv.radio.tooltip.distance",
+                    Component.translatable(
+                        "text.uncomplicatedfpv.value",
+                        sqrt((dx * dx + dy * dy + dz * dz).toDouble()).toInt(),
+                    ).withStyle(ChatFormatting.AQUA),
+                ).withStyle(ChatFormatting.GRAY)
             }
         } else {
-            tooltip += Component.literal("§8Не привязан")
+            tooltip += Component.translatable("item.uncomplicatedfpv.radio.tooltip.not_linked").withStyle(ChatFormatting.DARK_GRAY)
         }
 
-        tooltip += Component.literal("")
-        tooltip += Component.literal("§8ПКМ по Shahed - привязать")
-        tooltip += Component.literal("§8Shift+ПКМ - отвязать")
-        tooltip += Component.literal("§8ПКМ в воздух - открыть меню")
+        tooltip += Component.empty()
+        tooltip += Component.translatable("item.uncomplicatedfpv.radio.tooltip.link_instruction").withStyle(ChatFormatting.DARK_GRAY)
+        tooltip += Component.translatable("item.uncomplicatedfpv.radio.tooltip.unlink_instruction").withStyle(ChatFormatting.DARK_GRAY)
+        tooltip += Component.translatable("item.uncomplicatedfpv.radio.tooltip.open_instruction").withStyle(ChatFormatting.DARK_GRAY)
     }
 
     override fun isFoil(stack: ItemStack): Boolean = stack.tag?.getBoolean(TAG_LINKED) == true

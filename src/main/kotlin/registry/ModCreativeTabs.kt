@@ -16,7 +16,7 @@ object ModCreativeTabs {
         DeferredRegister.create(Registries.CREATIVE_MODE_TAB, UncomplicatedFpv.MODID)
 
     @JvmField
-    val WRB_DRONES: RegistryObject<CreativeModeTab> = CREATIVE_TABS.register("wrb_drones") {
+    val UNCOMPLICATED_FPV_DRONES: RegistryObject<CreativeModeTab> = CREATIVE_TABS.register("uncomplicatedfpv") {
         CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.uncomplicatedfpv"))
             .icon { ItemStack(ModItems.MAVIC_DRONE_WITH_DROP.get()) }

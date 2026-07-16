@@ -14,6 +14,7 @@ import net.minecraftforge.api.distmarker.OnlyIn
 import ru.lavafrai.uncomplicatedfpv.config.ServerConfig
 import ru.lavafrai.uncomplicatedfpv.network.LaunchShahedPacket
 import ru.lavafrai.uncomplicatedfpv.network.ModNetworking
+import java.util.Locale
 import kotlin.math.sqrt
 
 @OnlyIn(Dist.CLIENT)
@@ -44,9 +45,9 @@ class RadioScreen(
         val fieldHeight = 16
         val spacing = 10
 
-        xField = coordinateField(centerX - fieldWidth - spacing - fieldWidth / 2, startY, "X", initialX)
-        yField = coordinateField(centerX - fieldWidth / 2, startY, "Y", initialY)
-        zField = coordinateField(centerX + fieldWidth / 2 + spacing, startY, "Z", initialZ)
+        xField = coordinateField(centerX - fieldWidth - spacing - fieldWidth / 2, startY, "screen.uncomplicatedfpv.radio.x", initialX)
+        yField = coordinateField(centerX - fieldWidth / 2, startY, "screen.uncomplicatedfpv.radio.y", initialY)
+        zField = coordinateField(centerX + fieldWidth / 2 + spacing, startY, "screen.uncomplicatedfpv.radio.z", initialZ)
 
         val btnY = startY + 22
         val btnWidth = 55
@@ -54,23 +55,23 @@ class RadioScreen(
         val btnStartX = centerX - (btnWidth * 3 + btnGap * 2) / 2
         addRenderableWidget(MinimalButton(btnStartX, btnY, btnWidth, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.player")) { useCurrentPosition() })
         addRenderableWidget(MinimalButton(btnStartX + btnWidth + btnGap, btnY, btnWidth, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.look")) { useLookPosition() })
-        addRenderableWidget(MinimalButton(btnStartX + (btnWidth + btnGap) * 2, btnY, btnWidth, fieldHeight, Component.literal("Y=64")) { yField.value = "64" })
+        addRenderableWidget(MinimalButton(btnStartX + (btnWidth + btnGap) * 2, btnY, btnWidth, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.y_preset", 64)) { yField.value = "64" })
 
         val paramY = btnY + 32
         val labelW = 80
         val inputW = 40
         val altStartX = guiLeft + 10
-        altitudeField = numericField(altStartX + labelW, paramY, inputW, fieldHeight, "ALT", defaultAltitude().toString(), ::isValidInt)
+        altitudeField = numericField(altStartX + labelW, paramY, inputW, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.alt"), defaultAltitude().toString(), ::isValidInt)
         val controlX = altStartX + labelW + inputW + 5
-        addRenderableWidget(MinimalButton(controlX, paramY, 18, fieldHeight, Component.literal("--")) { adjustAltitude(-50) })
-        addRenderableWidget(MinimalButton(controlX + 20, paramY, 18, fieldHeight, Component.literal("-")) { adjustAltitude(-10) })
-        addRenderableWidget(MinimalButton(controlX + 40, paramY, 18, fieldHeight, Component.literal("+")) { adjustAltitude(10) })
-        addRenderableWidget(MinimalButton(controlX + 60, paramY, 18, fieldHeight, Component.literal("++")) { adjustAltitude(50) })
+        addRenderableWidget(MinimalButton(controlX, paramY, 18, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.adjust.decrease_large")) { adjustAltitude(-50) })
+        addRenderableWidget(MinimalButton(controlX + 20, paramY, 18, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.adjust.decrease")) { adjustAltitude(-10) })
+        addRenderableWidget(MinimalButton(controlX + 40, paramY, 18, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.adjust.increase")) { adjustAltitude(10) })
+        addRenderableWidget(MinimalButton(controlX + 60, paramY, 18, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.adjust.increase_large")) { adjustAltitude(50) })
 
         val speedY = paramY + 30
-        speedField = numericField(altStartX + labelW, speedY, inputW, fieldHeight, "SPD", defaultSpeed().toString(), ::isValidFloat)
-        addRenderableWidget(MinimalButton(controlX, speedY, 39, fieldHeight, Component.literal("-")) { adjustSpeed(-5) })
-        addRenderableWidget(MinimalButton(controlX + 41, speedY, 39, fieldHeight, Component.literal("+")) { adjustSpeed(5) })
+        speedField = numericField(altStartX + labelW, speedY, inputW, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.spd"), defaultSpeed().toString(), ::isValidFloat)
+        addRenderableWidget(MinimalButton(controlX, speedY, 39, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.adjust.decrease")) { adjustSpeed(-5) })
+        addRenderableWidget(MinimalButton(controlX + 41, speedY, 39, fieldHeight, Component.translatable("screen.uncomplicatedfpv.radio.adjust.increase")) { adjustSpeed(5) })
 
         val actionY = speedY + 35
         evasiveButton = MinimalButton(guiLeft + 20, actionY, 200, 18, evasiveButtonText()) { toggleEvasive() }
@@ -86,11 +87,11 @@ class RadioScreen(
         )
     }
 
-    private fun coordinateField(x: Int, y: Int, label: String, value: Int): EditBox =
-        numericField(x, y, 60, 16, label, value.toString(), ::isValidCoordinate)
+    private fun coordinateField(x: Int, y: Int, labelKey: String, value: Int): EditBox =
+        numericField(x, y, 60, 16, Component.translatable(labelKey), value.toString(), ::isValidCoordinate)
 
-    private fun numericField(x: Int, y: Int, w: Int, h: Int, label: String, value: String, filter: (String) -> Boolean): EditBox =
-        EditBox(font, x, y, w, h, Component.literal(label)).also {
+    private fun numericField(x: Int, y: Int, w: Int, h: Int, label: Component, value: String, filter: (String) -> Boolean): EditBox =
+        EditBox(font, x, y, w, h, label).also {
             it.setMaxLength(10)
             it.value = value
             it.setFilter(filter)
@@ -156,9 +157,9 @@ class RadioScreen(
         graphics.fill(guiLeft, guiTop, guiLeft + GUI_WIDTH, guiTop + 24, -15395563)
         graphics.fill(guiLeft, guiTop + 24, guiLeft + GUI_WIDTH, guiTop + 25, COL_BORDER)
         graphics.drawCenteredString(font, Component.translatable("screen.uncomplicatedfpv.radio.header"), width / 2, guiTop + 8, COL_TEXT_HEADER)
-        drawLabelCentered(graphics, "X", xField.x + xField.width / 2, xField.y - 10)
-        drawLabelCentered(graphics, "Y", yField.x + yField.width / 2, yField.y - 10)
-        drawLabelCentered(graphics, "Z", zField.x + zField.width / 2, zField.y - 10)
+        drawLabelCentered(graphics, Component.translatable("screen.uncomplicatedfpv.radio.x"), xField.x + xField.width / 2, xField.y - 10)
+        drawLabelCentered(graphics, Component.translatable("screen.uncomplicatedfpv.radio.y"), yField.x + yField.width / 2, yField.y - 10)
+        drawLabelCentered(graphics, Component.translatable("screen.uncomplicatedfpv.radio.z"), zField.x + zField.width / 2, zField.y - 10)
         val paramY = guiTop + 50 + 22 + 32
         val speedY = paramY + 30
         graphics.drawString(font, Component.translatable("screen.uncomplicatedfpv.radio.alt"), guiLeft + 10, paramY + 4, COL_TEXT_LABEL, false)
@@ -170,12 +171,15 @@ class RadioScreen(
     private fun drawStatus(graphics: GuiGraphics, y: Int) {
         val distance = calculateDistance()
         val maxDistance = ServerConfig.SHAHED136_MAX_DISTANCE!!.get()
-        val text = when {
-            distance > maxDistance -> Component.translatable("screen.uncomplicatedfpv.radio.warning.too_far", maxDistance.toInt()).string
-            isSpeedInvalid() -> Component.translatable("screen.uncomplicatedfpv.radio.warning.invalid_speed", ServerConfig.SHAHED136_MIN_SPEED_KMH!!.get().toInt(), ServerConfig.SHAHED136_MAX_SPEED_KMH!!.get().toInt()).string
-            isAltitudeInvalid() -> Component.translatable("screen.uncomplicatedfpv.radio.warning.invalid_alt", ServerConfig.SHAHED136_MIN_ALTITUDE!!.get().toInt(), ServerConfig.SHAHED136_MAX_ALTITUDE!!.get().toInt()).string
-            else -> Component.translatable("screen.uncomplicatedfpv.radio.dist", "%.1f".format(distance)).string + "   " +
-                Component.translatable("screen.uncomplicatedfpv.radio.eta", "%.2f".format(calculateETA())).string
+        val text: Component = when {
+            distance > maxDistance -> Component.translatable("screen.uncomplicatedfpv.radio.warning.too_far", maxDistance.toInt())
+            isSpeedInvalid() -> Component.translatable("screen.uncomplicatedfpv.radio.warning.invalid_speed", ServerConfig.SHAHED136_MIN_SPEED_KMH!!.get().toInt(), ServerConfig.SHAHED136_MAX_SPEED_KMH!!.get().toInt())
+            isAltitudeInvalid() -> Component.translatable("screen.uncomplicatedfpv.radio.warning.invalid_alt", ServerConfig.SHAHED136_MIN_ALTITUDE!!.get().toInt(), ServerConfig.SHAHED136_MAX_ALTITUDE!!.get().toInt())
+            else -> Component.translatable(
+                "screen.uncomplicatedfpv.radio.status",
+                Component.translatable("screen.uncomplicatedfpv.radio.dist", String.format(Locale.ROOT, "%.1f", distance)),
+                Component.translatable("screen.uncomplicatedfpv.radio.eta", String.format(Locale.ROOT, "%.2f", calculateETA())),
+            )
         }
         val color = if (distance > maxDistance || isSpeedInvalid() || isAltitudeInvalid()) -43691 else COL_TEXT_LABEL
         graphics.drawCenteredString(font, text, width / 2, y, color)
@@ -210,7 +214,7 @@ class RadioScreen(
     private fun isValidFloat(text: String): Boolean = text.isEmpty() || text == "." || text.toFloatOrNull() != null
     private fun defaultAltitude(): Int = Mth.clamp(80.0, ServerConfig.SHAHED136_MIN_ALTITUDE!!.get(), ServerConfig.SHAHED136_MAX_ALTITUDE!!.get()).toInt()
     private fun defaultSpeed(): Int = Mth.clamp(180.0, ServerConfig.SHAHED136_MIN_SPEED_KMH!!.get(), ServerConfig.SHAHED136_MAX_SPEED_KMH!!.get()).toInt()
-    private fun drawLabelCentered(graphics: GuiGraphics, text: String, x: Int, y: Int) = graphics.drawCenteredString(font, text, x, y, COL_TEXT_LABEL)
+    private fun drawLabelCentered(graphics: GuiGraphics, text: Component, x: Int, y: Int) = graphics.drawCenteredString(font, text, x, y, COL_TEXT_LABEL)
     override fun isPauseScreen(): Boolean = false
 
     private inner class MinimalButton(x: Int, y: Int, width: Int, height: Int, message: Component, onPress: OnPress) :

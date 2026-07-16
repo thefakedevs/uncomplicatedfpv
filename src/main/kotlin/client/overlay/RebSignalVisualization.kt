@@ -53,7 +53,12 @@ object RebSignalVisualization {
     private fun setEnabled(value: Boolean) {
         enabled = value
         Minecraft.getInstance().player?.displayClientMessage(
-            Component.literal("REB signal visualization: ${if (enabled) "ON" else "OFF"}"),
+            Component.translatable(
+                "command.uncomplicatedfpv.rebviz.status",
+                Component.translatable(
+                    if (enabled) "command.uncomplicatedfpv.rebviz.state.on" else "command.uncomplicatedfpv.rebviz.state.off",
+                ),
+            ),
             false,
         )
     }

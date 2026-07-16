@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.event.ClientEventHandler
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.HitResult
@@ -35,7 +36,6 @@ object MavicTelemetryHudRenderer {
     private const val DROP_HINT_ICON_SIZE = 48
     private const val DROP_HINT_ICON_TEXTURE_SIZE = 96
     private const val DROP_HINT_FADE_MS = 160L
-    private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     private var dropHintUntilMs = 0L
     private var dropHintState = DropHintState.OFF
 
@@ -75,14 +75,16 @@ object MavicTelemetryHudRenderer {
         graphics.fill(safe.left, safe.top, safe.right, safe.top + topHeight, PANEL_COLOR)
         graphics.fill(safe.left, safe.top + topHeight, safe.right, safe.top + topHeight + 1, BORDER_COLOR)
 
-        val flightState = if (context.drone.onGround()) "On Ground" else "In Flight"
+        val flightState = text(
+            if (context.drone.onGround()) "hud.uncomplicatedfpv.mavic.state.on_ground" else "hud.uncomplicatedfpv.mavic.state.in_flight",
+        )
         val textY = safe.top + (topHeight - font.lineHeight) / 2 + 2
         val modeCellLeft = safe.left + 8
         val modeCellRight = safe.left + 118
         val stateCellLeft = modeCellRight + 1
         val stateCellRight = stateCellLeft + 156
 
-        drawCenteredCellText(graphics, font, "S Mode", modeCellLeft, modeCellRight, textY, TEXT_COLOR)
+        drawCenteredCellText(graphics, font, text("hud.uncomplicatedfpv.mavic.mode"), modeCellLeft, modeCellRight, textY, TEXT_COLOR)
         graphics.fill(modeCellRight, safe.top + 5, modeCellRight + 1, safe.top + 21, BORDER_COLOR)
         drawCenteredCellText(graphics, font, flightState, stateCellLeft, stateCellRight, textY, TEXT_COLOR)
 
@@ -94,9 +96,9 @@ object MavicTelemetryHudRenderer {
         val signal = signalPercent(context)
         val signalX = dotsX - 44
         drawSignalIcon(graphics, signalX, statusCenterY - 8, signal)
-        graphics.drawString(font, "RC", signalX - 17, textY, DIM_TEXT_COLOR, false)
+        graphics.drawString(font, text("hud.uncomplicatedfpv.mavic.radio_control"), signalX - 17, textY, DIM_TEXT_COLOR, false)
 
-        val time = LocalTime.now().format(TIME_FORMATTER)
+        val time = LocalTime.now().format(DateTimeFormatter.ofPattern(text("hud.uncomplicatedfpv.mavic.time_format")))
         val timeX = signalX - 20 - font.width(time)
         graphics.drawString(font, time, timeX, textY, TEXT_COLOR, false)
 
@@ -120,13 +122,13 @@ object MavicTelemetryHudRenderer {
         val radioAltitude = radioAltitudeMeters(drone)
         val distance = context.distanceFromOperator
 
-        drawMetric(graphics, font, format1(speedMs), "m/s", safe.left + 18, y + 4)
-        drawMetric(graphics, font, "H ${format1(radioAltitude)}", "m", safe.left + 18, y + 17)
-        drawMetric(graphics, font, "D ${distance.roundToInt()}", "m", safe.left + 94, y + 17)
+        drawMetric(graphics, font, format1(speedMs), text("hud.uncomplicatedfpv.unit.meters_per_second"), safe.left + 18, y + 4)
+        drawMetric(graphics, font, text("hud.uncomplicatedfpv.mavic.altitude", format1(radioAltitude)), text("hud.uncomplicatedfpv.unit.meters"), safe.left + 18, y + 17)
+        drawMetric(graphics, font, text("hud.uncomplicatedfpv.mavic.distance", distance.roundToInt()), text("hud.uncomplicatedfpv.unit.meters"), safe.left + 94, y + 17)
 
-        val centerText = "FHD 120"
+        val centerText = text("hud.uncomplicatedfpv.mavic.video_mode")
         graphics.drawString(font, centerText, safe.centerX - font.width(centerText) / 2, y + 5, TEXT_COLOR, false)
-        val subText = "CAM 0.0   EV 0.0"
+        val subText = text("hud.uncomplicatedfpv.mavic.camera_exposure")
         graphics.drawString(font, subText, safe.centerX - font.width(subText) / 2, y + 18, DIM_TEXT_COLOR, false)
 
     }
@@ -177,9 +179,9 @@ object MavicTelemetryHudRenderer {
         graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f)
 
         val titleY = top + 80
-        drawCenteredCellText(graphics, font, "НИЖНЯЯ", left, right, titleY, withAlpha(DIM_TEXT_COLOR, alpha))
-        drawCenteredCellText(graphics, font, "ПОДСВЕТКА", left, right, titleY + 13, withAlpha(TEXT_COLOR, alpha))
-        drawCenteredCellText(graphics, font, state.label, left, right, bottom - 25, withAlpha(state.color, alpha))
+        drawCenteredCellText(graphics, font, text("hud.uncomplicatedfpv.mavic.bottom_light.top"), left, right, titleY, withAlpha(DIM_TEXT_COLOR, alpha))
+        drawCenteredCellText(graphics, font, text("hud.uncomplicatedfpv.mavic.bottom_light.bottom"), left, right, titleY + 13, withAlpha(TEXT_COLOR, alpha))
+        drawCenteredCellText(graphics, font, text(state.translationKey), left, right, bottom - 25, withAlpha(state.color, alpha))
     }
 
     private fun dropHintAlpha(now: Long): Float {
@@ -206,8 +208,8 @@ object MavicTelemetryHudRenderer {
         val progress = ((zoom - 1.0) / 5.0).coerceIn(0.0, 1.0)
         val markerY = (bottomY - (bottomY - topY) * progress).roundToInt()
 
-        graphics.drawString(font, "6x", lineX - 26, topY - 5, TEXT_COLOR, false)
-        graphics.drawString(font, "1x", lineX - 26, bottomY - 5, TEXT_COLOR, false)
+        graphics.drawString(font, zoomLabel(6.0), lineX - 26, topY - 5, TEXT_COLOR, false)
+        graphics.drawString(font, zoomLabel(1.0), lineX - 26, bottomY - 5, TEXT_COLOR, false)
 
         graphics.fill(lineX - 1, topY, lineX + 1, bottomY + 1, TEXT_COLOR)
         graphics.fill(lineX - 7, topY, lineX + 8, topY + 1, TEXT_COLOR)
@@ -328,12 +330,16 @@ object MavicTelemetryHudRenderer {
 
     private fun zoomLabel(value: Double): String {
         val rounded = value.roundToInt()
-        return if (kotlin.math.abs(value - rounded) < 0.05) {
-            "${rounded}x"
+        val formatted = if (kotlin.math.abs(value - rounded) < 0.05) {
+            rounded.toString()
         } else {
-            String.format(Locale.US, "%.1fx", value)
+            String.format(Locale.US, "%.1f", value)
         }
+        return text("hud.uncomplicatedfpv.mavic.zoom", formatted)
     }
+
+    private fun text(key: String, vararg args: Any): String =
+        Component.translatable(key, *args).string
 
     private fun safeArea(screenWidth: Int, screenHeight: Int): SafeArea {
         val horizontalInset = maxOf(8, (screenWidth * 0.016f).roundToInt())
@@ -359,11 +365,11 @@ object MavicTelemetryHudRenderer {
 
     private enum class DropHintState(
         private val iconPath: String,
-        val label: String,
+        val translationKey: String,
         val color: Int,
     ) {
-        OFF("textures/overlay/light_off.png", "ВЫКЛ", 0xFF9AA8AE.toInt()),
-        ON("textures/overlay/light_on.png", "ВКЛ", 0xFF00C66A.toInt());
+        OFF("textures/overlay/light_off.png", "hud.uncomplicatedfpv.mavic.bottom_light.off", 0xFF9AA8AE.toInt()),
+        ON("textures/overlay/light_on.png", "hud.uncomplicatedfpv.mavic.bottom_light.on", 0xFF00C66A.toInt());
 
         val icon get() = UncomplicatedFpv.id(iconPath)
 
