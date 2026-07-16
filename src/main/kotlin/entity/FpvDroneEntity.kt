@@ -1,12 +1,13 @@
 package ru.lavafrai.uncomplicatedfpv.entity
 
 import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity
+import net.minecraft.nbt.CompoundTag
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.EntityType
-import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
 import ru.lavafrai.uncomplicatedfpv.UncomplicatedFpv
+import ru.lavafrai.uncomplicatedfpv.compat.SbwVehicleCompat
 
 class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDroneEntity(type, level) {
     private var failsafeTicks = 0
@@ -14,6 +15,13 @@ class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDro
     override fun getModelResource(): ResourceLocation = UncomplicatedFpv.id("geo/fpv_drone.geo.json")
 
     override fun getTextureResource(): ResourceLocation = UncomplicatedFpv.id("textures/entity/fpv_drone.png")
+
+    override fun getMaxHealth(): Float = MAX_HEALTH
+
+    override fun readAdditionalSaveData(compound: CompoundTag) {
+        super.readAdditionalSaveData(compound)
+        SbwVehicleCompat.clampHealth(this)
+    }
 
     override fun getAllowedAttachments(): Set<String> = ALLOWED_ATTACHMENTS
 
@@ -105,8 +113,9 @@ class FpvDroneEntity(type: EntityType<out DroneEntity>, level: Level) : AddonDro
     companion object {
         private const val FAILSAFE_GRAVITY = 0.08
         private const val FAILSAFE_AIR_DRAG = 0.995
-        private const val MAX_FAILSAFE_FALL_SPEED = 1.6
+        private const val MAX_FAILSAFE_FALL_SPEED = 0.4
         private const val MIN_FAILSAFE_CRASH_TICKS = 6
+        private const val MAX_HEALTH = 0.1f
         private val ALLOWED_ATTACHMENTS = setOf(
             "superbwarfare:rpg_rocket_standard",
             "superbwarfare:rpg_rocket_tbg",

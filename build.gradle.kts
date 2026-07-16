@@ -51,8 +51,8 @@ repositories {
 dependencies {
     "minecraft"("net.minecraftforge:forge:${project.property("minecraft_version")}-${project.property("forge_version")}")
     implementation("thedarkcolour:kotlinforforge:4.11.0")
-    implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-765a3e426"))
-//    implementation(fg.deobf("curse.maven:superb-warfare-1218165:7292685"))
+//  implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-765a3e426"))
+    implementation(fg.deobf("curse.maven:superb-warfare-1218165:${project.property("superbwarfare_curse_file_id")}"))
     implementation(fg.deobf("curse.maven:curios-309927:4812541"))
     implementation(fg.deobf("software.bernie.geckolib:geckolib-forge-${minecraft_version}:${project.property("geckolib_version")}"))
     testImplementation(kotlin("test"))

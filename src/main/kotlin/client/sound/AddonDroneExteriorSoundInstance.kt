@@ -1,6 +1,5 @@
 package ru.lavafrai.uncomplicatedfpv.client.sound
 
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity
 import net.minecraft.client.Minecraft
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance
 import net.minecraft.client.resources.sounds.SoundInstance
@@ -11,6 +10,7 @@ import net.minecraft.world.phys.Vec3
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 import ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity
+import ru.lavafrai.uncomplicatedfpv.compat.SbwVehicleCompat
 import ru.lavafrai.uncomplicatedfpv.registry.ModSounds
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -40,7 +40,7 @@ class AddonDroneExteriorSoundInstance(private val drone: AddonDroneEntity) :
         lastUpdateTick = gameTick
         shouldFadeOut = false
 
-        val power = abs(drone.entityData.get(DroneEntity.POWER))
+        val power = abs(SbwVehicleCompat.getPower(drone))
         val speed = drone.deltaMovement.length().toFloat()
         val flightMix = Mth.clamp(maxOf(power, speed * 0.8f), 0.0f, 1.0f)
 

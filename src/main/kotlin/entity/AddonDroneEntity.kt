@@ -1,7 +1,6 @@
 package ru.lavafrai.uncomplicatedfpv.entity
 
 import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity
-import com.atsuishio.superbwarfare.item.Monitor
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import com.mojang.authlib.GameProfile
 import net.minecraft.ChatFormatting
@@ -39,18 +38,20 @@ import net.minecraftforge.common.util.FakePlayerFactory
 import net.minecraftforge.event.TickEvent
 import net.minecraftforge.items.ItemHandlerHelper
 import net.minecraftforge.registries.ForgeRegistries
+import ru.lavafrai.uncomplicatedfpv.compat.SbwCompat
+import ru.lavafrai.uncomplicatedfpv.compat.SbwReflection
+import ru.lavafrai.uncomplicatedfpv.compat.SbwVehicleCompat
 import ru.lavafrai.uncomplicatedfpv.config.ServerConfig
 import ru.lavafrai.uncomplicatedfpv.registry.ModEntityTypes
-import ru.lavafrai.uncomplicatedfpv.registry.ModItems as AddonItems
 import ru.lavafrai.uncomplicatedfpv.registry.ModSounds
 import java.lang.reflect.Field
 import java.nio.charset.StandardCharsets
-import java.util.UUID
-import java.util.WeakHashMap
+import java.util.*
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
 import com.atsuishio.superbwarfare.init.ModItems as SuperbItems
+import ru.lavafrai.uncomplicatedfpv.registry.ModItems as AddonItems
 
 abstract class AddonDroneEntity(
     type: EntityType<out DroneEntity>,
@@ -120,12 +121,12 @@ abstract class AddonDroneEntity(
     override fun interact(player: Player, hand: InteractionHand): InteractionResult {
         val stack = player.mainHandItem
         val energyCap = stack.getCapability(ForgeCapabilities.ENERGY).resolve()
-        val needed = maxOf(0, getMaxEnergy() - getEnergy())
+        val needed = maxOf(0, SbwVehicleCompat.getMaxEnergy(this) - SbwVehicleCompat.getEnergy(this))
         if (!stack.isEmpty && hasEnergyStorage() && energyCap.isPresent && needed > 0) {
             val transferred = energyCap.get().extractEnergy(needed, false)
             if (transferred > 0) {
                 if (!level().isClientSide) {
-                    setEnergy(getEnergy() + transferred)
+                    SbwVehicleCompat.setEnergy(this, SbwVehicleCompat.getEnergy(this) + transferred)
                     player.displayClientMessage(Component.literal("+$transferred FE"), true)
                 }
                 return InteractionResult.sidedSuccess(level().isClientSide)
@@ -183,7 +184,7 @@ abstract class AddonDroneEntity(
                 .filter { it.item == SuperbItems.MONITOR.get() }
                 .forEach { itemStack ->
                     if (itemStack.tag?.getString("LinkedDrone") == stringUUID) {
-                        Monitor.disLink(itemStack, player)
+                        SbwCompat.disLinkMonitor(itemStack, player)
                     }
                 }
         } catch (_: Exception) {
@@ -215,13 +216,7 @@ abstract class AddonDroneEntity(
     }
 
     protected fun currentAttachedItem(): ItemStack? =
-        try {
-            val field = DroneEntity::class.java.getDeclaredField("currentItem")
-            field.isAccessible = true
-            field.get(this) as? ItemStack
-        } catch (_: Exception) {
-            null
-        }
+        getCurrentItem(this)
 
     fun quickLoadAttachment(stack: ItemStack) {
         val serverLevel = level() as? ServerLevel ?: return
@@ -424,7 +419,7 @@ abstract class AddonDroneEntity(
 
     protected fun prepareSignalLostFallTick() {
         resetControlInputs()
-        entityData.set(DroneEntity.POWER, 0.0f)
+        SbwVehicleCompat.setPower(this, 0.0f)
         isNoGravity = false
     }
 
@@ -474,18 +469,13 @@ abstract class AddonDroneEntity(
             val tag = stack.tag
             if (!stack.isEmpty && stack.`is`(monitorItem) && tag != null && tag.getString("LinkedDrone") == droneId) {
                 tag.putBoolean("Using", false)
-                Monitor.disLink(stack, player)
+                SbwCompat.disLinkMonitor(stack, player)
             }
         }
     }
 
     protected fun resetControlInputs() {
-        setLeftInputDown(false)
-        setRightInputDown(false)
-        setForwardInputDown(false)
-        setBackInputDown(false)
-        setUpInputDown(false)
-        setDownInputDown(false)
+        SbwVehicleCompat.resetControlInputs(this)
         fire = false
         persistentData.putBoolean("left", false)
         persistentData.putBoolean("right", false)
@@ -658,7 +648,7 @@ abstract class AddonDroneEntity(
                     volume = 0.0f
                     return
                 }
-                val power = abs(drone.entityData.get(DroneEntity.POWER))
+                val power = abs(SbwVehicleCompat.getPower(drone))
                 volume = Mth.clamp(0.2f + power * 1.2f, 0.2f, 1.0f)
                 pitch = Mth.clamp(0.8f + power * 0.6f, 0.8f, 1.4f)
             }
@@ -741,6 +731,7 @@ abstract class AddonDroneEntity(
         private var displayEntityField: Field? = null
         private var displayEntityTagField: Field? = null
         private var displayDataField: Field? = null
+        private var currentItemField: Field? = null
         private var maxAmmoField: Field? = null
         private var ammoField: Field? = null
 
@@ -750,29 +741,12 @@ abstract class AddonDroneEntity(
                 return
             }
             try {
-                displayEntityField = DroneEntity::class.java.getDeclaredField("DISPLAY_ENTITY")
-                displayEntityTagField = DroneEntity::class.java.getDeclaredField("DISPLAY_ENTITY_TAG")
-                displayDataField = DroneEntity::class.java.getDeclaredField("DISPLAY_DATA")
-                maxAmmoField = DroneEntity::class.java.getDeclaredField("MAX_AMMO")
-                var vehicleEntityClass: Class<*>? = DroneEntity::class.java.superclass
-                if (vehicleEntityClass != null) {
-                    ammoField = try {
-                        vehicleEntityClass.getDeclaredField("AMMO")
-                    } catch (_: NoSuchFieldException) {
-                        try {
-                            vehicleEntityClass = Class.forName("com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity")
-                            vehicleEntityClass.getDeclaredField("AMMO")
-                        } catch (_: Exception) {
-                            vehicleEntityClass.declaredFields.firstOrNull {
-                                it.name == "AMMO" ||
-                                    (it.type.name.contains("EntityDataAccessor") && it.name.uppercase().contains("AMMO"))
-                            }
-                        }
-                    }
-                }
-                listOf(displayEntityField, displayEntityTagField, displayDataField, maxAmmoField, ammoField).forEach {
-                    it?.isAccessible = true
-                }
+                displayEntityField = SbwReflection.findFieldInHierarchy(DroneEntity::class.java, "DISPLAY_ENTITY")
+                displayEntityTagField = SbwReflection.findFieldInHierarchy(DroneEntity::class.java, "DISPLAY_ENTITY_TAG")
+                displayDataField = SbwReflection.findFieldInHierarchy(DroneEntity::class.java, "DISPLAY_DATA")
+                currentItemField = SbwReflection.findFieldInHierarchy(DroneEntity::class.java, "currentItem")
+                maxAmmoField = SbwReflection.findFieldInHierarchy(DroneEntity::class.java, "MAX_AMMO")
+                ammoField = SbwReflection.findFieldInHierarchy(DroneEntity::class.java, "AMMO")
             } catch (_: Exception) {
             } finally {
                 dataAccessorsInitialized = true
@@ -780,43 +754,46 @@ abstract class AddonDroneEntity(
         }
 
         @JvmStatic
-        fun getDisplayEntityAccessor(): EntityDataAccessor<String>? =
-            getAccessor(displayEntityField)
+        fun getDisplayEntityAccessor(): EntityDataAccessor<String>? {
+            initDataAccessorFields()
+            return readAccessor(displayEntityField)
+        }
 
         @JvmStatic
-        fun getDisplayEntityTagAccessor(): EntityDataAccessor<CompoundTag>? =
-            getAccessor(displayEntityTagField)
+        fun getDisplayEntityTagAccessor(): EntityDataAccessor<CompoundTag>? {
+            initDataAccessorFields()
+            return readAccessor(displayEntityTagField)
+        }
 
         @JvmStatic
-        fun getDisplayDataAccessor(): EntityDataAccessor<List<Float>>? =
-            getAccessor(displayDataField)
+        fun getDisplayDataAccessor(): EntityDataAccessor<List<Float>>? {
+            initDataAccessorFields()
+            return readAccessor(displayDataField)
+        }
 
         @JvmStatic
-        fun getMaxAmmoAccessor(): EntityDataAccessor<Int>? =
-            getAccessor(maxAmmoField)
+        fun getMaxAmmoAccessor(): EntityDataAccessor<Int>? {
+            initDataAccessorFields()
+            return readAccessor(maxAmmoField)
+        }
 
         @JvmStatic
         fun getAmmoAccessor(): EntityDataAccessor<Int>? {
             initDataAccessorFields()
-            ammoField?.let { return getAccessor(it) }
+            return readAccessor(ammoField)
+        }
+
+        @JvmStatic
+        fun getCurrentItem(drone: DroneEntity): ItemStack? {
+            initDataAccessorFields()
             return try {
-                val field = DroneEntity::class.java.superclass?.getDeclaredField("AMMO") ?: return null
-                field.isAccessible = true
-                field.get(null) as? EntityDataAccessor<Int>
+                currentItemField?.get(drone) as? ItemStack
             } catch (_: Exception) {
-                try {
-                    val field = Class.forName("com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity")
-                        .getDeclaredField("AMMO")
-                    field.isAccessible = true
-                    field.get(null) as? EntityDataAccessor<Int>
-                } catch (_: Exception) {
-                    null
-                }
+                null
             }
         }
 
-        private fun <T> getAccessor(field: Field?): EntityDataAccessor<T>? {
-            initDataAccessorFields()
+        private fun <T> readAccessor(field: Field?): EntityDataAccessor<T>? {
             return try {
                 field?.get(null) as? EntityDataAccessor<T>
             } catch (_: Exception) {

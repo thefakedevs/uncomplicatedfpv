@@ -29,6 +29,6 @@ side = "BOTH"
 [[dependencies."${mod_id}"]]
 modId = "superbwarfare"
 mandatory = true
-versionRange = "[0.8.8,0.8.9)"
+versionRange = "[0.8.8,0.9.0)"
 ordering = "AFTER"
 side = "BOTH"

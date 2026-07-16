@@ -1,6 +1,5 @@
 package ru.lavafrai.uncomplicatedfpv.client.renderer
 
-import com.atsuishio.superbwarfare.entity.vehicle.DroneEntity
 import com.atsuishio.superbwarfare.init.ModItems
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
@@ -9,7 +8,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.entity.EntityRendererProvider
-import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
 import net.minecraft.world.item.ItemStack
@@ -20,7 +18,6 @@ import ru.lavafrai.uncomplicatedfpv.entity.FpvDroneEntity
 import ru.lavafrai.uncomplicatedfpv.entity.MavicDroneWithDropEntity
 import software.bernie.geckolib.cache.`object`.GeoBone
 import software.bernie.geckolib.renderer.GeoEntityRenderer
-import java.lang.reflect.Field
 
 class AddonDroneRenderer<T : AddonDroneEntity>(context: EntityRendererProvider.Context) :
     GeoEntityRenderer<T>(context, AddonDroneModel<T>()) {
@@ -90,10 +87,7 @@ class AddonDroneRenderer<T : AddonDroneEntity>(context: EntityRendererProvider.C
 
     private fun getAmmoCount(entity: T): Int =
         try {
-            AddonDroneEntity.getAmmoAccessor()?.let { return entity.entityData.get(it) }
-            val field = findVehicleAmmoField() ?: return 0
-            val accessor = field.get(null) as? EntityDataAccessor<Int> ?: return 0
-            entity.entityData.get(accessor)
+            AddonDroneEntity.getAmmoAccessor()?.let { entity.entityData.get(it) } ?: 0
         } catch (_: Exception) {
             0
         }
@@ -127,15 +121,14 @@ class AddonDroneRenderer<T : AddonDroneEntity>(context: EntityRendererProvider.C
 
     private fun hasAmmo(entity: T): Boolean =
         try {
-            val displayAccessor = displayEntityField()?.get(null) as? EntityDataAccessor<String>
-            val displayEntity = displayAccessor?.let { entity.entityData.get(it) }
+            val displayEntity = AddonDroneEntity.getDisplayEntityAccessor()?.let { entity.entityData.get(it) }
             !displayEntity.isNullOrEmpty() || !getCurrentItem(entity).isEmpty
         } catch (_: Exception) {
             false
         }
 
     private fun getCurrentItem(entity: T): ItemStack =
-        (currentItemField()?.get(entity) as? ItemStack) ?: ItemStack.EMPTY
+        AddonDroneEntity.getCurrentItem(entity) ?: ItemStack.EMPTY
 
     private fun getControllerPitch(animatable: T, partialTick: Float): Float {
         val player = Minecraft.getInstance().player ?: return 0.0f
@@ -158,37 +151,6 @@ class AddonDroneRenderer<T : AddonDroneEntity>(context: EntityRendererProvider.C
     }
 
     companion object {
-        private var currentItemField: Field? = null
-        private var currentItemFieldInitialized = false
-        private var displayEntityField: Field? = null
-        private var displayEntityFieldInitialized = false
-
-        @Synchronized
-        private fun currentItemField(): Field? {
-            if (!currentItemFieldInitialized) {
-                currentItemField = runCatching { DroneEntity::class.java.getDeclaredField("currentItem").also { it.isAccessible = true } }.getOrNull()
-                currentItemFieldInitialized = true
-            }
-            return currentItemField
-        }
-
-        @Synchronized
-        private fun displayEntityField(): Field? {
-            if (!displayEntityFieldInitialized) {
-                displayEntityField = runCatching { DroneEntity::class.java.getDeclaredField("DISPLAY_ENTITY").also { it.isAccessible = true } }.getOrNull()
-                displayEntityFieldInitialized = true
-            }
-            return displayEntityField
-        }
-
-        private fun findVehicleAmmoField(): Field? =
-            runCatching { DroneEntity::class.java.superclass?.getDeclaredField("AMMO")?.also { it.isAccessible = true } }.getOrNull()
-                ?: runCatching {
-                    Class.forName("com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity")
-                        .getDeclaredField("AMMO")
-                        .also { it.isAccessible = true }
-                }.getOrNull()
-
         private fun isRotorBone(name: String): Boolean =
             name in setOf("wingFL", "wingFR", "wingBL", "wingBR", "rotor_fl", "rotor_fr", "rotor_bl", "rotor_br", "rotor_left", "rotor_right")
     }
