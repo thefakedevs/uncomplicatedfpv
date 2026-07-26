@@ -53,6 +53,8 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
     private var launchTicks = 0
     private var ownerUUID: UUID? = null
     private val loadedChunks = mutableSetOf<ChunkPos>()
+    private var closestApproachDistanceXZ = Double.MAX_VALUE
+    private var missedTargetTicks = 0
 
     init {
         setNoGravity(true)
@@ -131,8 +133,6 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
     fun setLinkedRadioUUID(uuid: String) {
         entityData.set(LINKED_RADIO_UUID, uuid)
     }
-
-    fun getOwnerUUID(): UUID? = ownerUUID
 
     fun setOwnerUUID(uuid: UUID?) {
         ownerUUID = uuid
@@ -253,17 +253,36 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         var desiredY = targetPos.y
         var currentTurnSpeed = TURN_SPEED
         var maxPitch = 45.0f
+        val dx = targetPos.x - currentPos.x
+        val dz = targetPos.z - currentPos.z
+
+        if (missedTargetTicks == 0) {
+            if (distXZ < closestApproachDistanceXZ) {
+                closestApproachDistanceXZ = distXZ
+            } else {
+                val horizontalMotionTowardTarget = dx * deltaMovement.x + dz * deltaMovement.z
+                if (
+                    closestApproachDistanceXZ <= MISS_DETECTION_RADIUS &&
+                    distXZ > closestApproachDistanceXZ + MISS_DETECTION_MARGIN &&
+                    horizontalMotionTowardTarget < 0.0
+                ) {
+                    missedTargetTicks = 1
+                }
+            }
+        }
+
         if (distXZ < 100.0) {
             currentTurnSpeed = 5.0f
             maxPitch = 85.0f
         }
-        if (distXZ > 150.0) {
+        if (missedTargetTicks > 0) {
+            missedTargetTicks++
+            desiredY = targetPos.y - missedTargetTicks * MISSED_TARGET_DESCENT_PER_TICK
+        } else if (distXZ > 150.0) {
             desiredY = getSetAltitude().toDouble()
         }
 
-        val dx = targetPos.x - currentPos.x
         var dy = desiredY - currentPos.y
-        val dz = targetPos.z - currentPos.z
         var desiredYaw = (Mth.atan2(dz, dx) * RAD_TO_DEG).toFloat() - 90.0f
         if (isEvasiveMode() && distXZ > 100.0) {
             val time = level().gameTime
@@ -406,6 +425,8 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         if (!isLaunched()) {
             setLaunched(true)
             launchTicks = 0
+            closestApproachDistanceXZ = Double.MAX_VALUE
+            missedTargetTicks = 0
             if (!level().isClientSide) {
                 ModNetworking.sendToAllNear(x, y, z, 512.0, level().dimension(), StartShahedSoundPacket(uuid, id, x, y, z))
             }
@@ -440,6 +461,10 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         if (tag.contains("SetAltitude")) setSetAltitude(tag.getFloat("SetAltitude"))
         if (tag.contains("EvasiveMode")) setEvasiveMode(tag.getBoolean("EvasiveMode"))
         launchTicks = tag.getInt("LaunchTicks")
+        if (tag.contains("ClosestApproachDistanceXZ")) {
+            closestApproachDistanceXZ = tag.getDouble("ClosestApproachDistanceXZ")
+        }
+        missedTargetTicks = tag.getInt("MissedTargetTicks")
     }
 
     override fun addAdditionalSaveData(tag: CompoundTag) {
@@ -454,6 +479,8 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         tag.putFloat("SetSpeed", getSetSpeed())
         tag.putFloat("SetAltitude", getSetAltitude())
         tag.putBoolean("EvasiveMode", isEvasiveMode())
+        tag.putDouble("ClosestApproachDistanceXZ", closestApproachDistanceXZ)
+        tag.putInt("MissedTargetTicks", missedTargetTicks)
     }
 
     override fun registerControllers(controllers: AnimatableManager.ControllerRegistrar) {
@@ -473,6 +500,9 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
         private const val ACCELERATION = 0.05f
         private const val ROLL_SMOOTHING = 2.0f
         private const val RAD_TO_DEG = 57.29577951308232
+        private const val MISS_DETECTION_RADIUS = 100.0
+        private const val MISS_DETECTION_MARGIN = 1.0
+        private const val MISSED_TARGET_DESCENT_PER_TICK = 0.025
 
         private val LAUNCHED: EntityDataAccessor<Boolean> =
             SynchedEntityData.defineId(Shahed136Entity::class.java, EntityDataSerializers.BOOLEAN)
