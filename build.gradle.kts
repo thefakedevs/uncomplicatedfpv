@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "ru.lavafrai"
-version = "1.0.0"
+version = "1.0.2"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -43,10 +43,10 @@ repositories {
     }
 
     maven {
-        name = "Curse Maven"
-        url = uri("https://www.cursemaven.com")
+        name = "Modrinth"
+        url = uri("https://api.modrinth.com/maven")
         content {
-            includeGroup("curse.maven")
+            includeGroup("maven.modrinth")
         }
     }
 
@@ -67,9 +67,8 @@ repositories {
 dependencies {
     "minecraft"("net.minecraftforge:forge:${project.property("minecraft_version")}-${project.property("forge_version")}")
     implementation("thedarkcolour:kotlinforforge:4.11.0")
-//  implementation(fg.deobf("com.atsushio.superbwarfare:superbwarfare:svocraft-1.20.1-0.8.8-765a3e426"))
-    implementation(fg.deobf("curse.maven:superb-warfare-1218165:${project.property("superbwarfare_curse_file_id")}"))
-    implementation(fg.deobf("curse.maven:curios-309927:4812541"))
+    implementation(fg.deobf("maven.modrinth:Cd3DYqzn:${project.property("superbwarfare_modrinth_version")}"))
+    implementation(fg.deobf("maven.modrinth:vvuO3ImH:${project.property("curios_modrinth_version")}"))
     implementation(fg.deobf("software.bernie.geckolib:geckolib-forge-${minecraft_version}:${project.property("geckolib_version")}"))
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")

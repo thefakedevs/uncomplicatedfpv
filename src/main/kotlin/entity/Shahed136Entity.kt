@@ -413,7 +413,6 @@ class Shahed136Entity(type: EntityType<out Shahed136Entity>, level: Level) : Ent
             .damageSource(ModDamageTypes.causeCustomExplosionDamage(level().registryAccess(), this, null))
             .damage(damage)
             .radius(radius)
-            .damageMultiplier(2.0f)
             .withParticleType(ParticleTool.ParticleType.GIANT)
             .explode()
         discard()

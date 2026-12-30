@@ -15,7 +15,8 @@ object RebUtils {
         val rebMiniRadius = RebSignalInterference.miniHalfSize()
         var maxFactor = 0.0
 
-        for (candidate in EntityFindUtil.getEntities(entity.level()).all) {
+        val loadedEntities = EntityFindUtil.getEntities(entity.level())?.all ?: emptyList()
+        for (candidate in loadedEntities) {
             when (candidate) {
                 is RebEntity -> if (!candidate.isRemoved && candidate.isEnabled()) {
                     val distance = RebSignalInterference.cubeDistance(entity.x, entity.y, entity.z, candidate.x, candidate.y, candidate.z)

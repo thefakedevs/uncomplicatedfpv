@@ -35,7 +35,8 @@ object RebSignalInterference {
         var strongestFactor = 0.0
         var strongestLossDb = 0.0
 
-        for (candidate in EntityFindUtil.getEntities(entity.level()).all) {
+        val loadedEntities = EntityFindUtil.getEntities(entity.level())?.all ?: emptyList()
+        for (candidate in loadedEntities) {
             when (candidate) {
                 is RebEntity -> if (!candidate.isRemoved && candidate.isEnabled()) {
                     val distance = cubeDistance(entity, candidate)

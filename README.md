@@ -119,7 +119,7 @@ This allows the mod to be adapted for casual survival, military roleplay, large 
 | --- |--------------------------|
 | Minecraft | 1.20.1                   |
 | Forge | 47.x                     |
-| Superb Warfare | 0.8.8-0.8.9              |
+| Superb Warfare | 0.8.8-0.8.9.1              |
 | Kotlin for Forge | 4.x                      |
 | GeckoLib | 4.x                      |
 | Curios API | Minecraft 1.20.1 version |
@@ -257,7 +257,7 @@ FPV и Mavic можно снаряжать прямо в мире.
 | --- | --- |
 | Minecraft | 1.20.1 |
 | Forge | 47.x |
-| Superb Warfare | 0.8.8–0.8.9 |
+| Superb Warfare | 0.8.8–0.8.9.1 |
 | Kotlin for Forge | 4.x |
 | GeckoLib | 4.x |
 | Curios API | Версия для Minecraft 1.20.1 |
